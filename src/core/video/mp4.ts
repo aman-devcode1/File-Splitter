@@ -20,6 +20,8 @@ export interface Track {
   readonly mdhd: Uint8Array;
   readonly hdlr: Uint8Array;
   readonly minfExtras: readonly Uint8Array[];
+  /** Track-level extra boxes (e.g., edts/edit list) copied from the original track. */
+  readonly trackExtras: readonly Uint8Array[];
   readonly stsd: Uint8Array;
   readonly stts: readonly { count: number; delta: number }[];
   readonly ctts: { version: number; entries: readonly { count: number; offset: number }[] } | null;
@@ -130,6 +132,9 @@ function parseTrak(bytes: Uint8Array, view: DataView, trak: Box): Track {
   const handler = fourcc(view, payloadStart(hdlr) + 8);
   const chunkBox = t.find((b) => b.type === 'stco') ?? findBox(t, 'co64');
 
+  // Track-level extra boxes (e.g., edts/edit list) - these are siblings of mdia
+  const trackExtras = kids.filter((b) => b.type !== 'mdia' && b.type !== 'tkhd').map((b) => at(b));
+
   return {
     handler,
     timescale,
@@ -137,6 +142,7 @@ function parseTrak(bytes: Uint8Array, view: DataView, trak: Box): Track {
     mdhd: at(mdhd),
     hdlr: at(hdlr),
     minfExtras: minfKids.filter((b) => b.type !== 'stbl').map((b) => at(b)),
+    trackExtras,
     stsd: at(findBox(t, 'stsd')),
     stts: readStts(view, findBox(t, 'stts')),
     ctts: readCtts(view, t.find((b) => b.type === 'ctts')),
@@ -281,6 +287,9 @@ export function runs(values: ArrayLike<number>): { count: number; value: number 
   }
   return out;
 }
+
+/** Re-export shared utilities for backward compatibility */
+export { mdatHeader, flatRuns, concat as concatBytes, concat as concatU8 } from '../shared/mp4-utils';
 
 // ---------- Writing ----------
 

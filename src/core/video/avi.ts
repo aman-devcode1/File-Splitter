@@ -3,6 +3,7 @@ import { partFileName } from '../shared/byte-split';
 import { planCuts } from '../shared/cut-plan';
 
 const UNREADABLE = 'This AVI file could not be read. Byte split works for any file.';
+const UNREADABLE_AVIX = 'This AVI file uses OpenDML (AVIX) extensions (>1 GB). Smart cut is not supported. Use byte split instead.';
 const KEYFRAME = 0x10;
 
 interface Chunk {
@@ -19,6 +20,7 @@ interface AviInfo {
     readonly chunks: Chunk[];
     readonly videoStream: string;
     readonly fps: number;
+    readonly frameDurations?: Float64Array; // VFR: per-frame duration in seconds
 }
 
 function str(b: Uint8Array, p: number): string {
@@ -41,6 +43,7 @@ export async function readAvi(file: File): Promise<AviInfo> {
     let fps = 0;
 
     let p = 12;
+    let firstRiffEnd = 0;
     while (p + 8 <= b.length) {
         const id = str(b, p);
         const size = u32(b, p + 4);
@@ -77,6 +80,23 @@ export async function readAvi(file: File): Promise<AviInfo> {
             idx1 = { start: body, end: body + size };
         }
         p = end;
+        if (firstRiffEnd === 0) firstRiffEnd = end;
+    }
+
+    // Check for OpenDML / AVIX extensions (additional RIFF AVIX blocks after the first one)
+    if (firstRiffEnd < b.length) {
+        let q = firstRiffEnd;
+        while (q + 8 <= b.length) {
+            const id = str(b, q);
+            if (id === 'RIFF') {
+                const type = str(b, q + 8);
+                if (type === 'AVIX') {
+                    throw new Error(UNREADABLE_AVIX);
+                }
+            }
+            const size = u32(b, q + 4);
+            q += 8 + size + (size % 2);
+        }
     }
 
     if (!hdrl || !movi || !idx1) throw new Error(UNREADABLE);
@@ -97,7 +117,19 @@ export async function readAvi(file: File): Promise<AviInfo> {
     // The first video stream number is the one whose chunks carry the video. Use "00" as default.
     videoStream = chunks.find((c) => c.id.endsWith('dc') || c.id.endsWith('db'))?.id.slice(0, 2) ?? '00';
 
-    return { b, hdrl, movi, chunks, videoStream, fps };
+    // Try to build per-frame durations for VFR support (best effort from avg fps if not available)
+    const videoChunks = chunks.filter((c) => c.id.startsWith(videoStream));
+    let frameDurations: Float64Array | undefined;
+    if (videoChunks.length > 1) {
+        // For true VFR we'd need per-frame timestamps which AVI idx1 doesn't provide.
+        // We'll use constant fps as fallback; users with VFR content should use byte split.
+        frameDurations = new Float64Array(videoChunks.length);
+        for (let i = 0; i < videoChunks.length; i++) {
+            frameDurations[i] = 1 / fps;
+        }
+    }
+
+    return { b, hdrl, movi, chunks, videoStream, fps, frameDurations };
 }
 
 /** Cuts an AVI into clips of about clipSeconds, at keyframes. */
@@ -107,13 +139,37 @@ export async function splitAvi(file: File, clipSeconds: number): Promise<SplitPa
     if (video.length === 0) throw new Error(UNREADABLE);
 
     const n = video.length;
-    const secs = Float64Array.from({ length: n }, (_, i) => i / info.fps);
+    // Use per-frame durations if available (VFR), else fall back to constant fps
+    const secs = info.frameDurations
+        ? Float64Array.from({ length: n }, (_, i) => info.frameDurations!.slice(0, i + 1).reduce((a, d) => a + d, 0))
+        : Float64Array.from({ length: n }, (_, i) => i / info.fps);
     const sync = video.flatMap((c, i) => ((c.flags & KEYFRAME) !== 0 ? [i] : []));
     if (sync.length === 0) throw new Error('This file has no key frames, so it cannot be cut.');
 
-    const total = n / info.fps;
+    const total = secs[n - 1] + (info.frameDurations ? info.frameDurations[n - 1] : 1 / info.fps);
     const cuts = planCuts(secs, sync, total, clipSeconds, n);
     const count = cuts.length - 1;
+
+    // Binary search helpers for finding chunk ranges (chunks are sorted by start offset)
+    const chunkStarts = info.chunks.map(c => c.start);
+    function lowerBound(arr: number[], target: number): number {
+        let lo = 0, hi = arr.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (arr[mid] < target) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+    function upperBound(arr: number[], target: number): number {
+        let lo = 0, hi = arr.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (arr[mid] <= target) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
 
     const parts: SplitPart[] = [];
     for (let i = 0; i < count; i++) {
@@ -121,13 +177,13 @@ export async function splitAvi(file: File, clipSeconds: number): Promise<SplitPa
         const to = cuts[i + 1];
         const first = video[from];
         const last = video[to - 1];
-        // Every chunk in idx1 whose offset falls between the first and last video chunk of this clip.
-        const clipChunks = info.chunks.filter(
-            (c) => c.start >= first.start && c.start <= last.start,
-        );
+        // Binary search to find chunk range - O(log chunks) instead of O(chunks)
+        const lo = lowerBound(chunkStarts, first.start);
+        const hi = upperBound(chunkStarts, last.start);
+        const clipChunks = info.chunks.slice(lo, hi);
         parts.push({
             name: partFileName(file.name, i, count),
-            blob: buildAviClip(info, clipChunks, to - from),
+            blob: buildAviClip(info, clipChunks),
         });
     }
     return parts;
@@ -138,7 +194,7 @@ function pad(n: number): number {
 }
 
 /** Writes a new RIFF AVI with the same headers, only the chunks of this clip and a new idx1. */
-function buildAviClip(info: AviInfo, clip: Chunk[], frames: number): Blob {
+function buildAviClip(info: AviInfo, clip: Chunk[]): Blob {
     const { b, hdrl } = info;
     const enc = new TextEncoder();
     const pieces: BlobPart[] = [];
@@ -173,7 +229,6 @@ function buildAviClip(info: AviInfo, clip: Chunk[], frames: number): Blob {
 
     const riffPayload = concatU8([enc.encode('AVI '), hdrlBytes, moviList, idx1]);
     pieces.push(concatU8([enc.encode('RIFF'), u32le(riffPayload.length), riffPayload]) as BlobPart);
-    void frames;
     return new Blob(pieces, { type: 'video/x-msvideo' });
 }
 

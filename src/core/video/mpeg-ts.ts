@@ -183,8 +183,15 @@ export async function splitTs(file: File, clipSeconds: number): Promise<SplitPar
     const cuts = planCuts(secs, sync, secs[secs.length - 1], clipSeconds, s.keys.length);
     const count = cuts.length - 1;
 
-    const packetCopy = (i: number) => bytes.slice(i * s.size, (i + 1) * s.size);
-    const psi = [packetCopy(s.patIdx), packetCopy(s.pmtIdx)];
+    // Pre-copy PAT/PMT packets once (they're small and reused)
+    const patPacket = new Uint8Array(s.size);
+    patPacket.set(bytes.subarray(s.patIdx * s.size + s.off, (s.patIdx + 1) * s.size + s.off));
+    const pmtPacket = new Uint8Array(s.size);
+    pmtPacket.set(bytes.subarray(s.pmtIdx * s.size + s.off, (s.pmtIdx + 1) * s.size + s.off));
+    const psi = [patPacket, pmtPacket];
+
+    // Reusable packet buffer to avoid millions of small slice() allocations
+    const packetBuf = new Uint8Array(s.size);
 
     const parts: SplitPart[] = [];
     for (let i = 0; i < count; i++) {
@@ -194,18 +201,37 @@ export async function splitTs(file: File, clipSeconds: number): Promise<SplitPar
         const endIdx = to < s.keys.length ? s.keys[to].idx : s.count;
         const base = s.keys[from].pts;
 
-        const pieces: Uint8Array<ArrayBuffer>[] = [...psi];
+        // Calculate total payload size for this clip to pre-allocate
+        let packetCount = 2; // PAT + PMT
         for (let p = startIdx; p < endIdx; p++) {
             const o = p * s.size + s.off;
             const pid = pidOf(bytes, o);
-            if (pid === 0 || pid === s.pmtPid) continue; // PAT and PMT are written once, at the start
-            const pk = packetCopy(p);
-            rebasePacket(pk, s.off, base);
-            pieces.push(pk);
+            if (pid !== 0 && pid !== s.pmtPid) packetCount++;
         }
+        const clipBytes = new Uint8Array(packetCount * s.size);
+        let clipOffset = 0;
+
+        // Copy PAT
+        clipBytes.set(psi[0], clipOffset);
+        clipOffset += s.size;
+        // Copy PMT
+        clipBytes.set(psi[1], clipOffset);
+        clipOffset += s.size;
+
+        // Copy and rebase video/audio packets
+        for (let p = startIdx; p < endIdx; p++) {
+            const o = p * s.size + s.off;
+            const pid = pidOf(bytes, o);
+            if (pid === 0 || pid === s.pmtPid) continue; // PAT and PMT already written
+            packetBuf.set(bytes.subarray(o, o + s.size));
+            rebasePacket(packetBuf, 0, base); // offset is 0 since packetBuf starts at packet boundary
+            clipBytes.set(packetBuf, clipOffset);
+            clipOffset += s.size;
+        }
+
         parts.push({
             name: partFileName(file.name, i, count),
-            blob: new Blob(pieces, { type: 'video/mp2t' }),
+            blob: new Blob([clipBytes.buffer], { type: 'video/mp2t' }),
         });
     }
     return parts;
