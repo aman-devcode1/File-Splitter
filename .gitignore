@@ -3,3 +3,5 @@ dist/
 *.log
 .env.local
 *.local
+test-results/
+playwright-report/

@@ -23,12 +23,13 @@ import './motion.css';
 import { initHeadingIcons } from './icons';
 import { initTheme } from './theme';
 
-
 import '@fontsource/philosopher/400.css';
 import '@fontsource/philosopher/700.css';
 import { initNav } from './nav';
 import { showModeNote } from './modeNote';
 import { initJoinGuide } from './joinGuide';
+import { initReportInert } from './reportInert';
+import { initFocusTrap } from './focusTrap';
 
 const solvedData = solvedJson as SolvedData;
 
@@ -677,4 +678,6 @@ initHeadingIcons();
 initJoinGuide();
 initMotion();
 initTheme();
+initFocusTrap();
+initReportInert();
 initNav();
