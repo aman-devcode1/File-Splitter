@@ -8,53 +8,85 @@
   <meta name="description"
     content="Split any file into byte-exact parts or playable pieces. 100% private, runs entirely in your browser.">
   <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M12 2L2 7L12 12L22 7L12 2Z' fill='%234f46e5'/%3E%3Cpath d='M2 17L12 22L22 17' stroke='%237c3aed' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M2 12L12 17L22 12' stroke='%237c3aed' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 2.5H18.5L27 11V12.5L5 20.5V5.5A3 3 0 0 1 8 2.5Z' fill='%230FA241'/%3E%3Cpath d='M27 16V26.5A3 3 0 0 1 24 29.5H9.5A3 3 0 0 1 6.5 26.5V23.5L27 16Z' fill='%230FA241'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('fs-theme'); } catch (e) { /* storage blocked */ }
+      var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
   <link rel="stylesheet" href="/src/ui/styles.css">
 </head>
 
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position: absolute; overflow: hidden;"
+    aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="fs-grad-top" x1="5" y1="3" x2="27" y2="21" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" style="stop-color: var(--ink);" />
+        <stop offset="100%" style="stop-color: var(--court);" />
+      </linearGradient>
+      <linearGradient id="fs-grad-bot" x1="6.5" y1="16" x2="27" y2="29.5" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" style="stop-color: var(--accent-bright);" />
+        <stop offset="100%" style="stop-color: var(--accent);" />
+      </linearGradient>
+    </defs>
+    <symbol id="fs-logo-mark" viewBox="0 0 32 32">
+      <path d="M8 2.5H18.5L27 11V12.5L5 20.5V5.5A3 3 0 0 1 8 2.5Z" fill="url(#fs-grad-top)" />
+      <path d="M18.5 2.5L27 11H20.5A2 2 0 0 1 18.5 9V2.5Z" style="fill: var(--court-light);" fill-opacity="0.72" />
+      <path d="M27 16V26.5A3 3 0 0 1 24 29.5H9.5A3 3 0 0 1 6.5 26.5V23.5L27 16Z" fill="url(#fs-grad-bot)" />
+    </symbol>
+  </svg>
   <header class="site-header">
     <div class="container">
-      <a href="#" class="brand" aria-label="File Splitter Home">
-        <svg class="brand-logo" viewBox="0 0 24 24" width="28" height="28" fill="none"
-          xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#paint0_linear)" />
-          <path d="M2 17L12 22L22 17" stroke="url(#paint1_linear)" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" />
-          <path d="M2 12L12 17L22 12" stroke="url(#paint1_linear)" stroke-width="2" stroke-linecap="round"
-            stroke-linejoin="round" />
-          <defs>
-            <linearGradient id="paint0_linear" x1="2" y1="7" x2="22" y2="7" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#4f46e5" />
-              <stop offset="1" stop-color="#7c3aed" />
-            </linearGradient>
-            <linearGradient id="paint1_linear" x1="2" y1="17" x2="22" y2="17" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#4f46e5" />
-              <stop offset="1" stop-color="#7c3aed" />
-            </linearGradient>
-          </defs>
+      <a href="#main" class="brand" aria-label="File Splitter Home">
+        <svg class="brand-logo" width="30" height="30" aria-hidden="true" focusable="false">
+          <use href="#fs-logo-mark" />
         </svg>
-        <span>File Splitter</span>
+        <span>File <span class="brand-split">Splitter</span></span>
       </a>
-      <nav aria-label="Page sections">
-        <a href="#types">File types</a>
+
+      <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navPanel"
+        aria-label="Open menu">
+                <span class="nav-toggle-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Top piece of the file -->
+            <path class="lg-1" d="M8 2.5H18.5L27 11V12.5L5 20.5V5.5A3 3 0 0 1 8 2.5Z" fill="url(#fs-grad-top)" />
+            <!-- Dog-ear (folded corner) -->
+            <path class="lg-2" d="M18.5 2.5L27 11H20.5A2 2 0 0 1 18.5 9V2.5Z" style="fill: var(--court-light);" fill-opacity="0.72" />
+            <!-- Bottom slice -->
+            <path class="lg-3" d="M27 16V26.5A3 3 0 0 1 24 29.5H9.5A3 3 0 0 1 6.5 26.5V23.5L27 16Z" fill="url(#fs-grad-bot)" />
+          </svg>
+        </span>
+      </button>
+
+      <nav id="navPanel" class="nav-panel" aria-label="Page sections">
+        <a href="#choose">Choose File</a>
+        <a href="#features">Features</a>
+        <a href="#types">File Types</a>
+        <a href="#join">Join Parts</a>
         <a href="#privacy">Privacy</a>
+        <a href="#solved">Solved Queries</a>
         <a href="#faq">FAQ</a>
       </nav>
     </div>
   </header>
+  <div id="navBackdrop" class="nav-backdrop" aria-hidden="true"></div>
 
   <main id="main" class="container" tabindex="-1">
     <section class="hero">
       <div class="hero-grid">
-        <div class="hero-text">
-          <h1>Split large files. <span class="grad">Privately.</span></h1>
+        <div class="hero-text" data-parallax="0.05">
+          <h1>Split Large Files. <span class="grad">Privately.</span></h1>
           <p>Choose any file, pick how to split it, and download the parts. Nothing is uploaded.</p>
         </div>
-        <div class="hero-boxes">
+        <div class="hero-boxes" data-parallax="0.1">
           <div class="hero-box box-info">
             <div class="box-header">
-              <div class="box-icon">
+              <button type="button" class="box-icon theme-toggle" id="themeToggle" aria-pressed="false"
+                aria-label="Dark Theme">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path
@@ -62,7 +94,7 @@
                   <path d="M9 18h6" />
                   <path d="M10 22h4" />
                 </svg>
-              </div>
+              </button>
               <strong>Internet is needed only to open this page.</strong>
             </div>
             <p>After it loads, splitting and downloading happen on your device.</p>
@@ -75,8 +107,15 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="choose-heading">
-      <h2 id="choose-heading"><span class="step-no">1</span> Choose your file</h2>
+    <section class="card" id="choose" aria-labelledby="choose-heading">
+      <h2 id="choose-heading"><span class="step-no">1</span>
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <path d="M14 3v5h5" />
+        </svg>
+        Choose Your File
+      </h2>
       <div id="dropzone" class="dropzone" tabindex="0">
         <svg class="drop-icon" viewBox="0 0 48 48" width="56" height="56" aria-hidden="true" focusable="false">
           <path d="M24 32V10m0 0-9 9m9-9 9 9M9 32v4a4 4 0 0 0 4 4h22a4 4 0 0 0 4-4v-4" fill="none" stroke="currentColor"
@@ -85,7 +124,7 @@
         <p><strong>Drag and drop a file here</strong></p>
         <p class="muted">or</p>
         <input id="picker" type="file" hidden aria-label="Choose a file to split" />
-        <button id="browse" type="button" class="btn btn-primary">Browse files</button>
+        <button id="browse" type="button" class="btn btn-primary">Browse Files</button>
         <p class="muted small">Any file type. Your file stays on your device.</p>
       </div>
       <div id="fileinfo" class="fileinfo" hidden>
@@ -99,7 +138,7 @@
             <dd id="fsize"></dd>
           </div>
           <div>
-            <dt>Detected type</dt>
+            <dt>Detected Type</dt>
             <dd id="ftype"></dd>
           </div>
           <div id="fdurationRow" hidden>
@@ -111,9 +150,17 @@
     </section>
 
     <section class="card" id="setup" aria-labelledby="size-heading" hidden>
-      <h2 id="size-heading"><span class="step-no">2</span> Set the split</h2>
+      <h2 id="size-heading"><span class="step-no">2</span>
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M4 7h16M4 17h16" />
+          <circle cx="9" cy="7" r="2" />
+          <circle cx="15" cy="17" r="2" />
+        </svg>
+        Set The Split
+      </h2>
       <fieldset>
-        <legend>How to split</legend>
+        <legend>How To Split</legend>
         <div class="custom-select" id="modeWrap">
           <button type="button" id="modeBtn" class="custom-select-btn" aria-haspopup="listbox" aria-expanded="false">
             <span id="modeLabel">Choose</span>
@@ -122,6 +169,7 @@
           <input type="hidden" id="mode" />
         </div>
         <p id="modeHelp" class="muted small"></p>
+        <p id="modeNote" class="alert alert-info" role="note" hidden></p>
         <p id="codecTip" class="alert alert-info" hidden></p>
       </fieldset>
       <fieldset>
@@ -158,18 +206,80 @@
     </section>
 
     <section class="card" id="split" aria-labelledby="split-heading" hidden>
-      <h2 id="split-heading"><span class="step-no">3</span> Split</h2>
+      <h2 id="split-heading"><span class="step-no">3</span>
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3 12h18" />
+          <path d="M8 7l-4 5 4 5M16 7l4 5-4 5" />
+        </svg>
+        Split
+      </h2>
       <p id="estimate" class="muted small"></p>
-      <div class="actions">
-        <button id="splitBtn" type="button" class="btn btn-primary">Split file</button>
-        <button id="reset" type="button" class="btn">Reset</button>
+      <p id="splitError" class="alert alert-error" role="alert" hidden></p>
+      <div class="split-bar">
+        <div class="actions">
+          <button id="splitBtn" type="button" class="btn btn-primary">Split File</button>
+          <button id="reset" type="button" class="btn">Reset</button>
+        </div>
+        <button id="reportOpen" type="button" class="btn btn-primary" hidden>Report a problem</button>
       </div>
       <p id="progress" class="muted small" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="card" id="result" hidden>
+    <div id="reportBackdrop" class="report-backdrop" aria-hidden="true"></div>
+    <section id="reportForm" class="card report-panel" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+      <div class="report-head">
+        <h2 id="reportTitle">
+          <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M5 21V4" />
+            <path d="M5 4h11l-2 4 2 4H5" />
+          </svg>
+          Report a problem
+        </h2>
+        <button id="reportClose" type="button" class="report-close" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="field-block">
+        <span id="kindTitle" class="field-title">Problem Type</span>
+        <div class="custom-select" id="kindWrap">
+          <button type="button" id="kindBtn" class="custom-select-btn" aria-haspopup="listbox" aria-expanded="false"
+            aria-labelledby="kindTitle kindLabel">
+            <span id="kindLabel">Unsupported format</span>
+          </button>
+          <ul id="kindList" class="custom-select-list" role="listbox" aria-labelledby="kindTitle" hidden></ul>
+          <input type="hidden" id="reportKind" value="unsupported-format" />
+        </div>
+      </div>
+
+      <label>File Extension
+        <input id="reportFormat" type="text" maxlength="11" value="." placeholder=".abc" autocomplete="off" />
+        <span id="reportFormatError" class="field-error" hidden></span>
+      </label>
+      <label>Problem Details (required, up to 500 characters)
+        <textarea id="reportText" maxlength="500" disabled></textarea>
+        <span id="reportTextError" class="field-error" hidden></span>
+      </label>
+      <label>Your Email (required, so we can reply)
+        <input id="reportEmail" type="email" maxlength="120" autocomplete="email" />
+        <span id="reportEmailError" class="field-error" hidden></span>
+      </label>
+      <label class="check-row"><input id="reportWithName" type="checkbox" /> Include the file name in the report</label>
+      <input id="reportWebsite" class="hp-field" type="text" name="website" tabindex="-1" autocomplete="off"
+        aria-hidden="true" />
+      <button id="reportSend" type="button" class="btn btn-primary" disabled>Send Report</button>
+      <p id="reportStatus" class="report-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" id="result" aria-labelledby="result-heading" hidden>
       <div class="result-head">
-        <h2>Result</h2>
+        <h2 id="result-heading">
+          <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          Result
+        </h2>
         <button id="zipAll" type="button" class="btn btn-primary btn-small btn-zip" hidden>Download all as ZIP</button>
       </div>
       <p id="summary" class="muted small"></p>
@@ -177,7 +287,7 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">File name</th>
+              <th scope="col">File Name</th>
               <th scope="col">Size</th>
               <th scope="col" class="action">Download</th>
             </tr>
@@ -188,107 +298,491 @@
     </section>
 
     <section id="features" class="card" aria-labelledby="features-heading">
-      <h2 id="features-heading">What you can do</h2>
+      <h2 id="features-heading">
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z" />
+        </svg>
+        What You Can Do
+      </h2>
       <div class="feature-grid">
         <div class="feature-item primary">
-          <h3>Smart Split (Playable Parts)</h3>
+          <h3>
+            <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M12 3l9 5-9 5-9-5z" />
+              <path d="M3 13l9 5 9-5" />
+            </svg>
+            Smart Split (Playable Parts)
+          </h3>
           <p>Creates separate files that each open on their own. PDFs by page, ZIP by files, Excel by rows, Word by
             paragraphs, text by lines.</p>
         </div>
         <div class="feature-item">
-          <h3>Byte Split (Any File)</h3>
+          <h3>
+            <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <rect x="3" y="8" width="18" height="8" rx="2" />
+              <path d="M8 8v8M13 8v8" />
+            </svg>
+            Byte Split (Any File)
+          </h3>
           <p>Cut <strong>any file type</strong> into exact byte sizes. Join them back to get a 100% identical file.</p>
         </div>
         <div class="feature-item">
-          <h3>100% Private</h3>
+          <h3>
+            <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            100% Private
+          </h3>
           <p>Your files <strong>never leave your device</strong>. No servers, no uploads, no tracking.</p>
+        </div>
+        <div class="feature-item">
+          <h3>
+            <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M3 16L16 3l5 5L8 21z" />
+              <path d="M7 12l2 2M10 9l2 2M13 6l2 2" />
+            </svg>
+            Clear Units (KB vs KiB)
+          </h3>
+          <p><strong>KB</strong> is 1,000 bytes and <strong>KiB</strong> is 1,024 bytes. Pick the one that matches what
+            your system shows, and the part sizes will match.</p>
+        </div>
+        <div class="feature-item">
+          <h3>
+            <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M5 21V4" />
+              <path d="M5 4h11l-2 4 2 4H5" />
+            </svg>
+            Report a Problem
+          </h3>
+          <p>Got a wrong result or an unsupported format? Use <strong>Report a problem</strong>. Your report goes to the
+            developer by email. The file itself is never sent.</p>
         </div>
       </div>
     </section>
 
     <section id="types" class="card" aria-labelledby="types-heading">
-      <h2 id="types-heading">Supported file types</h2>
+      <h2 id="types-heading">
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        Supported File Types
+      </h2>
+      <p class="format-count"><span>Splittable file extensions:</span> <strong id="formatCountValue"></strong></p>
       <p><strong>Every file type can be split.</strong> What changes is whether a single part opens on its own.</p>
-      <h3>Parts stay readable on their own</h3>
-      <div class="type-grid">
-        <div class="type-card">
-          <h4>Text and notes</h4>
-          <ul class="tags">
-            <li>.txt</li>
-            <li>.md</li>
-            <li>.log</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Data</h4>
-          <ul class="tags">
-            <li>.csv</li>
-            <li>.json</li>
-            <li>.xml</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Code</h4>
-          <ul class="tags">
-            <li>.html</li>
-            <li>.js</li>
-            <li>.py</li>
-          </ul>
+      <div class="type-sub">
+        <h3>
+          <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H3z" />
+            <path d="M21 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z" />
+          </svg>
+          Parts stay readable on their own
+        </h3>
+        <div class="type-grid">
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M9 13h6M9 17h4" />
+              </svg>
+              Text &amp; Notes
+            </h4>
+            <ul class="tags">
+              <li>.txt</li>
+              <li>.md</li>
+              <li>.log</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <ellipse cx="12" cy="5" rx="8" ry="3" />
+                <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+                <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+              </svg>
+              Data
+            </h4>
+            <ul class="tags">
+              <li>.csv</li>
+              <li>.json</li>
+              <li>.xml</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />
+              </svg>
+              Code
+            </h4>
+            <ul class="tags">
+              <li>.html</li>
+              <li>.js</li>
+              <li>.py</li>
+            </ul>
+          </div>
         </div>
       </div>
-      <h3>Join all parts first, then open</h3>
-      <div class="type-grid">
-        <div class="type-card">
-          <h4>Images</h4>
-          <ul class="tags">
-            <li>.jpg</li>
-            <li>.png</li>
-            <li>.webp</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Video</h4>
-          <ul class="tags">
-            <li>.mp4</li>
-            <li>.mkv</li>
-            <li>.mov</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Audio</h4>
-          <ul class="tags">
-            <li>.mp3</li>
-            <li>.wav</li>
-            <li>.flac</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Archives</h4>
-          <ul class="tags">
-            <li>.zip</li>
-            <li>.rar</li>
-            <li>.7z</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Office</h4>
-          <ul class="tags">
-            <li>.pdf</li>
-            <li>.docx</li>
-            <li>.xlsx</li>
-          </ul>
-        </div>
-        <div class="type-card">
-          <h4>Anything else</h4>
-          <ul class="tags">
-            <li>any extension</li>
-          </ul>
+
+      <div class="type-sub">
+        <h3>
+          <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+            <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+          </svg>
+          Join all parts first, then open
+        </h3>
+        <div class="type-grid">
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <circle cx="9" cy="10" r="2" />
+                <path d="M21 16l-5-5-8 8" />
+              </svg>
+              Images
+            </h4>
+            <ul class="tags">
+              <li>.jpg</li>
+              <li>.png</li>
+              <li>.webp</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3" y="6" width="13" height="12" rx="2" />
+                <path d="M16 10l5-3v10l-5-3" />
+              </svg>
+              Video
+            </h4>
+            <ul class="tags">
+              <li>.mp4</li>
+              <li>.mkv</li>
+              <li>.mov</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M9 18V5l11-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="17" cy="16" r="3" />
+              </svg>
+              Audio
+            </h4>
+            <ul class="tags">
+              <li>.mp3</li>
+              <li>.wav</li>
+              <li>.flac</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3" y="4" width="18" height="5" rx="1" />
+                <path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" />
+              </svg>
+              Archives
+            </h4>
+            <ul class="tags">
+              <li>.zip</li>
+              <li>.rar</li>
+              <li>.7z</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="3" y="7" width="18" height="13" rx="2" />
+                <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
+              </svg>
+              Office
+            </h4>
+            <ul class="tags">
+              <li>.pdf</li>
+              <li>.docx</li>
+              <li>.xlsx</li>
+            </ul>
+          </div>
+          <div class="type-card">
+            <h4>
+              <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
+              </svg>
+              Anything else
+            </h4>
+            <ul class="tags">
+              <li>any extension</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>
 
+    <section id="join" class="card">
+      <h2><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Join Split Parts
+      </h2>
+      <p class="join-lead">Got your parts back? Put them together in about 30 seconds. No software to install.</p>
+
+      <div class="join-sub">
+        <h3><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>How to Guide</h3>
+        <p>Every split file becomes a set of numbered parts, like <code>file_PART001.exe</code>,
+          <code>file_PART002.exe</code>. Joining them puts the parts back in order, and you get your original file back.
+        </p>
+
+        <svg class="join-diagram" viewBox="0 0 640 230" role="img"
+          aria-label="Three part files merge into one arrow and become one file">
+          <defs>
+            <marker id="jdHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0 0 L10 5 L0 10 z" fill="var(--court)" />
+            </marker>
+          </defs>
+          <g class="jd-parts">
+            <rect x="20" y="28" width="200" height="52" rx="12" />
+            <text x="120" y="60">file_PART001.exe</text>
+            <rect x="20" y="90" width="200" height="52" rx="12" />
+            <text x="120" y="122">file_PART002.exe</text>
+            <rect x="20" y="152" width="200" height="52" rx="12" />
+            <text x="120" y="184">file_PART003.exe</text>
+          </g>
+          <path class="jd-arrow" d="M220 54 C 280 54, 290 116, 340 116" />
+          <path class="jd-arrow" d="M220 116 L340 116" />
+          <path class="jd-arrow" d="M220 178 C 280 178, 290 116, 340 116" />
+          <circle class="jd-node" cx="340" cy="116" r="6" />
+          <path class="jd-arrow jd-final" marker-end="url(#jdHead)" d="M340 116 L384 116" />
+          <rect class="jd-out" x="390" y="68" width="230" height="96" rx="18" />
+          <text class="jd-out-text" x="505" y="112">file.exe</text>
+          <text class="jd-out-sub" x="505" y="138">your original file</text>
+        </svg>
+        <p class="jd-caption"><strong>file</strong> is your file's name. <strong>.exe</strong> is only an example.
+          Replace it with your own extension, such as <code>.heic</code>, <code>.pdf</code>, <code>.mp4</code>,
+          <code>.zip</code>, <code>.docx</code>, <code>.txt</code> or <code>.jpg</code>.
+        </p>
+      </div>
+
+      <div class="join-sub">
+        <h3><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>4 Easy Steps</h3>
+        <ol class="join-track">
+          <li><span>Gather the parts</span> Put every part in one folder. Do not rename them.</li>
+          <li><span>Open a terminal</span> Windows: PowerShell or Command Prompt. Mac and Linux: Terminal.</li>
+          <li><span>Paste the command</span> Copy it from the box below and press Enter.</li>
+          <li><span>Done</span> Your joined file appears in the same folder.</li>
+        </ol>
+      </div>
+
+      <div class="join-sub">
+        <h3><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Windows, Mac,
+          Linux &amp; Other Devices</h3>
+
+        <details class="os-item">
+          <summary>
+            <h4><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Windows</h4>
+          </summary>
+          <div class="os-body">
+            <ol>
+              <li>Open the folder with your parts.</li>
+              <li>Hold <kbd>Shift</kbd> and right-click an empty spot. Choose <em>Open PowerShell window here</em> or
+                <em>Open in Terminal</em>.
+              </li>
+              <li>Paste the command and press Enter.</li>
+            </ol>
+            <div class="cmd-box">
+              <pre
+                class="join-cmd"><code><span class="t-cmd">cmd /c</span> <span class="t-action">copy</span> <span class="t-flag">/b</span> <span class="t-parts">file_PART*.exe</span> <span class="t-out">file.exe</span></code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd /c copy /b file_PART*.exe file.exe">Copy</button>
+              <svg class="copy-ico copy-ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <svg class="copy-ico copy-ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M2 12.5l5 5L17 8" />
+                <path d="M12 15.5l2 2L22 8" />
+              </svg>
+            </div>
+            <dl class="cmd-explain">
+              <dt><span class="t-cmd">cmd /c</span></dt>
+              <dd>Runs the command in the classic Windows command shell, so it also works from PowerShell.</dd>
+              <dt><span class="t-action">copy</span></dt>
+              <dd>Copies files. Here, it joins them one after another.</dd>
+              <dt><span class="t-flag">/b</span></dt>
+              <dd>Binary mode. It copies the raw bytes exactly, with no changes.</dd>
+              <dt><span class="t-parts">file_PART*.exe</span></dt>
+              <dd>All parts. <code>file</code> is your file name, and <code>*</code> means "any text", so it picks
+                PART001, PART002 and so on, in name order.</dd>
+              <dt><span class="t-out">file.exe</span></dt>
+              <dd>The name of the new joined file. Use your own name and extension.</dd>
+            </dl>
+          </div>
+        </details>
+        <hr>
+
+        <details class="os-item">
+          <summary>
+            <h4><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Mac</h4>
+          </summary>
+          <div class="os-body">
+            <ol>
+              <li>Open <strong>Terminal</strong> (press Cmd + Space and type "Terminal").</li>
+              <li>Type <code>cd</code> and a space, then drag the parts folder into the Terminal window.</li>
+              <li>Press Enter, paste the command, and press Enter again.</li>
+            </ol>
+            <div class="cmd-box">
+              <pre
+                class="join-cmd"><code><span class="t-action">cat</span> <span class="t-parts">file_PART*.exe</span> <span class="t-redir">&gt;</span> <span class="t-out">file.exe</span></code></pre>
+              <button type="button" class="copy-btn" data-copy="cat file_PART*.exe > file.exe">Copy</button>
+              <svg class="copy-ico copy-ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <svg class="copy-ico copy-ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M2 12.5l5 5L17 8" />
+                <path d="M12 15.5l2 2L22 8" />
+              </svg>
+            </div>
+            <dl class="cmd-explain">
+              <dt><span class="t-action">cat</span></dt>
+              <dd>Short for "concatenate". It joins files one after another.</dd>
+              <dt><span class="t-parts">file_PART*.exe</span></dt>
+              <dd>All parts. <code>file</code> is your file name, and <code>*</code> means "any text", so the parts join
+                in name order.</dd>
+              <dt><span class="t-redir">&gt;</span></dt>
+              <dd>Saves the result into a new file instead of showing it on screen.</dd>
+              <dt><span class="t-out">file.exe</span></dt>
+              <dd>The name of the new joined file.</dd>
+            </dl>
+          </div>
+        </details>
+        <hr>
+
+        <details class="os-item">
+          <summary>
+            <h4><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Linux</h4>
+          </summary>
+          <div class="os-body">
+            <ol>
+              <li>Open <strong>Terminal</strong>.</li>
+              <li>Type <code>cd</code> and a space, then drag the parts folder into the Terminal window and press Enter.
+              </li>
+              <li>Paste the command and press Enter.</li>
+            </ol>
+            <div class="cmd-box">
+              <pre
+                class="join-cmd"><code><span class="t-action">cat</span> <span class="t-parts">file_PART*.exe</span> <span class="t-redir">&gt;</span> <span class="t-out">file.exe</span></code></pre>
+              <button type="button" class="copy-btn" data-copy="cat file_PART*.exe > file.exe">Copy</button>
+              <svg class="copy-ico copy-ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <svg class="copy-ico copy-ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M2 12.5l5 5L17 8" />
+                <path d="M12 15.5l2 2L22 8" />
+              </svg>
+            </div>
+            <dl class="cmd-explain">
+              <dt><span class="t-action">cat</span></dt>
+              <dd>Joins the files one after another.</dd>
+              <dt><span class="t-parts">file_PART*.exe</span></dt>
+              <dd>All parts, in name order.</dd>
+              <dt><span class="t-redir">&gt;</span></dt>
+              <dd>Saves the result into a new file.</dd>
+              <dt><span class="t-out">file.exe</span></dt>
+              <dd>The name of the new joined file.</dd>
+            </dl>
+          </div>
+        </details>
+        <hr>
+
+        <details class="os-item">
+          <summary>
+            <h4><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Other Devices
+            </h4>
+          </summary>
+          <div class="os-body">
+            <ul>
+              <li><strong>Phone:</strong> commands do not run on phones. Copy the parts to a computer, then follow the
+                steps above.</li>
+              <li><strong>Chromebook:</strong> open the Linux terminal and use the Linux command.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+
+      <div class="join-sub">
+        <h3><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Did It Work?</h3>
+        <ul class="join-check">
+          <li>The joined file should be the same size as your original file.</li>
+          <li>Open it. If it opens normally, the join worked.</li>
+        </ul>
+      </div>
+
+      <div class="join-sub">
+        <h3><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>Something Went
+          Wrong?</h3>
+        <ul class="join-check">
+          <li><strong>Command not found:</strong> make sure you are in the parts folder, and that you pasted the command
+            into the right window.</li>
+          <li><strong>File does not open:</strong> check that every part from PART001 to the last part is in the folder.
+          </li>
+          <li><strong>Note:</strong> this works only for normal split (Byte split) parts. Parts from diagonal,
+            horizontal or vertical picture cuts cannot be joined this way.</li>
+        </ul>
+      </div>
+
+      <div class="join-sub">
+        <p class="coming-soon">
+          <span class="cs-badge">Coming soon</span>
+          <strong>A Join Mini App</strong> is on its way, right inside this website. No terminal needed. Stay tuned.
+        </p>
+      </div>
+    </section>
+
     <section id="privacy" class="card" aria-labelledby="privacy-heading">
-      <h2 id="privacy-heading">Privacy</h2>
+      <h2 id="privacy-heading">
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+        Privacy
+      </h2>
       <ul>
         <li>This site sets no cookies and uses no analytics, ads or third-party scripts.</li>
         <li>Your file is read locally in your browser. It is not sent to any server.</li>
@@ -297,8 +791,30 @@
       </ul>
     </section>
 
+    <section id="solved" class="card" aria-labelledby="solved-heading">
+      <h2 id="solved-heading">
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M8 12.5l2.5 2.5L16 9.5" />
+        </svg>
+        Solved Queries
+      </h2>
+      <ul id="solvedList"></ul>
+      <p id="solvedMore"></p>
+      <p id="solvedQuiet"></p>
+    </section>
+
     <section id="faq" aria-labelledby="faq-heading">
-      <h2 id="faq-heading">Frequently asked questions</h2>
+      <h2 id="faq-heading">
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6" />
+          <path d="M12 17h.01" />
+        </svg>
+        Frequently Asked Questions
+      </h2>
       <details>
         <summary>Does splitting change my file?</summary>
         <p>No. Byte parts are exact ranges of the original bytes. Joining them in order gives back the identical file.
@@ -318,7 +834,23 @@
 
   <footer class="site-footer">
     <div class="container">
-      <p>Runs entirely in your browser.</p>
+      <p class="footer-info"><span class="dot"></span> Runs entirely in your browser.</p>
+      <p class="riddle">
+        <span class="rd-icon-wrap"><svg class="rd-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M3 10V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v2" />
+            <path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <rect x="10" y="12" width="4" height="4" rx="0.8" />
+            <path d="M20 2.5l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z" fill="currentColor" stroke="none" />
+          </svg></span>
+        <span class="rd-day"><strong>Psst... a riddle for the curious: </strong>I sit in this website, I glow, and one
+          touch
+          can flip day into night. Find me, and you will find the <em>dark side</em> of this page.</span><span
+          class="rd-night"><strong>Psst... a riddle for the curious: </strong> The lamp is asleep in this website, and
+          it is dark
+          out here. One touch wakes it up and brings the day back. Find it, and you will find the <em>light side</em> of
+          this page.</span>
+      </p>
     </div>
   </footer>
 

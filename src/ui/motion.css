@@ -1,0 +1,51 @@
+/* ==========================================================================
+   Scroll motion. Loaded from main.ts (import './motion.css').
+   Everything is gated by html.js-motion, which motion.ts adds only when
+   JS runs and reduced motion is not requested. Otherwise the page shows at once.
+   ========================================================================== */
+
+/* Reveal: elements wait hidden until they enter the screen */
+html.js-motion [data-reveal]:not(.is-visible) {
+  opacity: 0;
+}
+
+html.js-motion [data-reveal].is-visible {
+  /* "backwards" fill: the start state holds during the delay. After that the
+     element returns to its normal styles, so hover transforms keep working. */
+  animation: motion-rise 0.8s var(--ease-out) backwards;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 1.6rem, 0);
+  }
+}
+
+/* Heading underline: draws from left to right when the heading is visible */
+html.js-motion h2 {
+  padding-bottom: 0.4rem;
+  /* background-image: linear-gradient(90deg, var(--court), var(--spruce)); */
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 3px;
+  transition: background-size 1s var(--ease-out) 0.2s;
+}
+
+html.js-motion h2.is-visible {
+  background-size: 100% 3px;
+}
+
+/* Tilt on hover for feature and type cards (lift stays the same as styles.css) */
+@media (hover: hover) {
+  html.js-motion .tilt.is-visible:hover {
+    transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-4px);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+/* Parallax targets get their own layer, so the movement stays smooth */
+[data-parallax] {
+  will-change: transform;
+}

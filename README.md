@@ -23,7 +23,7 @@ Legend: ✅ tested in browser · 🟡 code ready, testing pending · ⬜ planned
 | text | CSV | By rows (header har part mein) | ✅ |
 | text | SRT, VTT | By cues | ✅ |
 | images | JPG, PNG | Diagonal, percent, equal parts | ✅ |
-| images | WEBP, GIF, BMP | Same as JPG | 🟡 |
+| images | WEBP, GIF, BMP | Same as JPG | ✅ |
 | audio | MP3, WAV, FLAC, M4A | By length | ✅ |
 | audio | OGG (Vorbis) | By length | ✅ (seek par ~1 sec delay) |
 | audio | Opus | By length | ✅ |

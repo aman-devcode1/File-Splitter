@@ -14,18 +14,35 @@ import {
     mediaDuration,
 } from '../core';
 import type { ByteUnit } from '../core/shared/byte-split';
+import { visibleItems, hiddenCount, fallbackMessage, type SolvedData } from '../core/feedback/solved';
+import solvedJson from '../data/solved.json';
+import { initReportForm } from './reportForm';
+import { supportedExtensions, formatCountLabel } from '../core/formats';
+import { initMotion } from './motion';
+import './motion.css';
+import { initHeadingIcons } from './icons';
+import { initTheme } from './theme';
 
 
 import '@fontsource/philosopher/400.css';
 import '@fontsource/philosopher/700.css';
+import { initNav } from './nav';
+import { showModeNote } from './modeNote';
+import { initJoinGuide } from './joinGuide';
 
-// const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const solvedData = solvedJson as SolvedData;
 
 const $ = <T extends HTMLElement>(id: string): T => {
     const el = document.getElementById(id);
     if (!el) throw new Error(`Missing element #${id} in index.html`);
     return el as T;
 };
+
+/** Scrolls a section to the top of the screen, below the sticky header. */
+function scrollToSection(el: HTMLElement): void {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+}
 
 const els = {
     dropzone: $<HTMLElement>('dropzone'),
@@ -194,6 +211,15 @@ function totalHint(mode: ModeDefinition, n: number): string {
     return `This file has ${n} ${countNouns[mode.engine] ?? 'items'} in total. Enter 1 to ${n}.`;
 }
 
+const report = initReportForm(() => ({
+    fileName: file?.name ?? '',
+    detected: els.ftype.textContent ?? '',
+    size: els.fsize.textContent ?? '',
+    mode: modes.length ? (currentMode()?.label ?? '') : '',
+    value: els.value.value,
+    browser: browserName(),
+}));
+
 /** Quick options. Count modes (not images) get options relative to the file total. */
 function presetsFor(mode: ModeDefinition): Preset[] {
     if (mode.input === 'bytes') return BYTE_PRESETS;
@@ -244,6 +270,7 @@ function renderModes(): void {
     els.modeLabel.textContent = modes[0]?.label ?? 'Choose';
     markSelected();
     void onModeChanged();
+    showModeNote(detected, modes);
 }
 
 function markSelected(): void {
@@ -361,9 +388,26 @@ function updateEstimate(): void {
     els.estimate.textContent = `${partsText}Estimated time: ${time} (depends on your device).`;
 }
 
+const UNSUPPORTED_MESSAGE = 'This file format is not supported for splitting.';
+
+function setUnsupported(on: boolean): void {
+    $<HTMLButtonElement>('modeBtn').disabled = on;
+    $<HTMLInputElement>('value').disabled = on;
+    $<HTMLButtonElement>('splitBtn').disabled = on;
+    $<HTMLElement>('presets').hidden = on;
+    $<HTMLElement>('estimate').hidden = on;
+    $<HTMLElement>('reportOpen').hidden = !on;
+    $<HTMLElement>('modeLabel').textContent = on ? 'Not available for this format' : 'Choose';
+    const err = $<HTMLElement>('splitError');
+    err.hidden = !on;
+    err.textContent = on ? UNSUPPORTED_MESSAGE : '';
+    if (on) $<HTMLElement>('error').hidden = true;
+}
+
 async function loadFile(f: File): Promise<void> {
     const id = ++runId;
     modeRun++;
+    setUnsupported(false);
     file = f;
     detected = null;
     modes = [];
@@ -393,8 +437,10 @@ async function loadFile(f: File): Promise<void> {
 
     detected = d;
     modes = modesFor(d);
+    setUnsupported(modes.length === 0);
     els.ftype.textContent = `${d.kind.label} (${d.method === 'signature' ? 'checked from content' : 'from extension'})`;
     renderModes();
+    scrollToSection(els.setup);
 
     const isVideoOrAudio = d.kind.category === 'video' || d.kind.category === 'audio';
     if (isVideoOrAudio) {
@@ -495,6 +541,7 @@ function renderParts(parts: SplitPart[]): void {
         a.href = url;
         a.download = p.name;
         a.className = 'btn btn-small';
+        a.dataset.ico = 'download';
         a.textContent = 'Download';
         a.addEventListener('click', () => markDownloaded(i));
 
@@ -503,6 +550,7 @@ function renderParts(parts: SplitPart[]): void {
         tr.append(tdName, tdSize, tdBtn);
         els.partRows.appendChild(tr);
     });
+    scrollToSection(els.result);
 }
 
 /** Packs all parts into one ZIP. Parts are already compressed (images, PDFs), so ZIP stores them as is. */
@@ -538,22 +586,27 @@ async function downloadAllZip(): Promise<void> {
 function reset(): void {
     runId++;
     modeRun++;
+    setUnsupported(false);
     file = null;
     detected = null;
     modes = [];
     total = null;
     clearResult();
+    report.close();
     els.modeList.innerHTML = '';
     els.modeLabel.textContent = 'Choose';
     els.presets.innerHTML = '';
     els.estimate.textContent = '';
     els.progress.textContent = '';
     els.fileinfo.hidden = true;
+    $<HTMLElement>('reportOpen').hidden = true;
     els.setup.hidden = true;
     els.split.hidden = true;
     setError('');
     els.picker.value = '';
     els.codecTip.hidden = true;
+    scrollToSection($<HTMLElement>('choose'));
+    showModeNote(null, []);
 }
 
 // Events
@@ -585,3 +638,43 @@ els.unit.addEventListener('change', checkInput);
 els.splitBtn.addEventListener('click', () => void doSplit());
 els.zipAll.addEventListener('click', () => void downloadAllZip());
 els.reset.addEventListener('click', reset);
+
+function browserName(): string {
+    const ua = navigator.userAgent;
+    if (ua.includes('Edg/')) return 'Edge';
+    if (ua.includes('Firefox/')) return 'Firefox';
+    if (ua.includes('Chrome/')) return 'Chrome';
+    return 'other';
+}
+
+function renderSolved(): void {
+    const now = new Date();
+    const list = $<HTMLElement>('solvedList');
+    list.innerHTML = '';
+    for (const i of visibleItems(solvedData, now)) {
+        const li = document.createElement('li');
+        li.textContent = `${i.category}: ${i.summary}`;
+        list.appendChild(li);
+    }
+    const more = hiddenCount(solvedData, now);
+    $<HTMLElement>('solvedMore').textContent = more > 0 ? `And ${more} more queries have been solved.` : '';
+    $<HTMLElement>('solvedQuiet').textContent = fallbackMessage(solvedData, now) ?? '';
+}
+
+$<HTMLElement>('reportOpen').addEventListener('click', () => {
+    const menuBtn = document.getElementById('navToggle');
+    if (menuBtn?.getAttribute('aria-expanded') === 'true') menuBtn.click();
+
+    const name = file?.name ?? '';
+    const dot = name.lastIndexOf('.');
+    report.open(dot > 0 ? name.slice(dot) : '');
+});
+
+renderSolved();
+
+$<HTMLElement>('formatCountValue').textContent = formatCountLabel(supportedExtensions().length);
+initHeadingIcons();
+initJoinGuide();
+initMotion();
+initTheme();
+initNav();

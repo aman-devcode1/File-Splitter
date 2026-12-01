@@ -21,8 +21,7 @@ export type EngineId =
   | 'odf'
   | 'subtitle-cues'
   | 'csv-rows'
-  | 'archive-entries'
-  ;
+  | 'archive-entries';
 
 /** What the user has to type for this mode. 'none' means no input at all. */
 export type InputKind = 'bytes' | 'count' | 'seconds' | 'percent' | 'none';
@@ -45,15 +44,18 @@ export interface SplitEngine {
   split(file: File, detected: DetectedFile, value: number): Promise<SplitPart[]>;
 }
 
-const ZIP_ENTRY_KINDS = ['zip', 'epub', 'odf', 'pptx'];
 const BYTE_UNUSABLE_KINDS = [
   'pdf', 'zip', 'docx', 'xlsx', 'pptx', 'epub', 'odf',
-  'png', 'jpeg', 'webp', 'gif', 'bmp',
+  'png', 'jpeg', 'webp', 'gif', 'bmp', 'heic',
   'mp4', 'm4v', 'mov', 'm4a', 'wav', 'mp3', 'flac', 'ogg', 'mkv', 'webm', 'avi', '3gp', 'flv', 'ts', 'mpeg',
   'subtitle', '7z', 'rar', 'tar',
 ];
-const TEXT_LINE_KINDS = ['text', 'csv'];
-const IMAGE_KINDS = ['png', 'jpeg', 'webp', 'gif', 'bmp'];
+const BYTE_ONLY_KINDS = [
+  'json', 'xml', 'html', 'code', 'gzip', 'iso', 'exe',
+  'ttf', 'otf', 'woff', 'woff2', 'sqlite', 'psd',
+];
+const TEXT_LINE_KINDS = ['text'];
+const IMAGE_KINDS = ['png', 'jpeg', 'webp', 'gif', 'bmp', 'heic'];
 const MEDIA_KINDS = ['mp4', 'm4v', 'mov', 'm4a', 'wav', 'mp3', 'flac', 'ogg', 'mkv', 'webm', 'avi', '3gp', 'flv', 'ts', 'mpeg'];
 
 /** Every mode the product knows about. Byte split is always first and applies to every file. */
@@ -278,16 +280,15 @@ export async function itemTotal(
 
 /**
  * Modes to show for a file. A mode appears only when its engine is registered.
- * For formats where byte parts do not open, byte split is hidden once a structure mode exists.
- * Every file still gets at least one mode.
+ * Byte split is hidden where its parts do not open. A file with no structure mode
+ * and no byte-only rule gets no modes, so the UI shows "not supported".
  */
 export function modesFor(detected: DetectedFile): ModeDefinition[] {
   const available = MODES.filter((m) => m.appliesTo(detected.kind) && loaders.has(m.engine));
   const structured = available.filter((m) => m.id !== 'bytes');
 
-  if (structured.length > 0 && BYTE_UNUSABLE_KINDS.includes(detected.kind.id)) {
-    return structured;
-  }
+  if (structured.length > 0 && BYTE_UNUSABLE_KINDS.includes(detected.kind.id)) return structured;
+  if (structured.length === 0 && !BYTE_ONLY_KINDS.includes(detected.kind.id)) return [];
   return available;
 }
 

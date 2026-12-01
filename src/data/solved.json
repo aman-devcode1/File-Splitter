@@ -1,0 +1,8 @@
+{
+  "solvedAllTime": 11,
+  "items": [
+    { "date": "2026-11-21", "category": "XLSX", "summary": "Split part table range now stops at the last data row" },
+    { "date": "2026-11-20", "category": "DOCX", "summary": "Part 2 numbering continues from where Part 1 ended" },
+    { "date": "2026-11-19", "category": "Archive", "summary": "7Z, TAR and RAR now split by files inside, with folders kept" }
+  ]
+}

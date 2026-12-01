@@ -40,14 +40,19 @@ describe('detectFile', () => {
 });
 
 describe('modesFor', () => {
-  it('always includes byte split first', async () => {
-    const d = await detectFile(file('blob', [0, 1, 2, 0, 255]));
+    it('always includes byte split first for byte-only formats', async () => {
+    const d = await detectFile(file('data.json', '{"a":1}'));
     const modes = modesFor(d);
     expect(modes.length).toBeGreaterThan(0);
     expect(modes[0].id).toBe('bytes');
   });
 
-      it('shows only structure modes for PDF, without byte split', async () => {
+  it('offers no modes for an unknown format', async () => {
+    const d = await detectFile(new File([new Uint8Array([1, 2, 3, 0, 255])], 'data.abc'));
+    expect(modesFor(d)).toEqual([]);
+  });
+
+  it('shows only structure modes for PDF, without byte split', async () => {
     const d = await detectFile(file('report.pdf', '%PDF-1.4'));
     expect(modesFor(d).map((m) => m.id)).toEqual(['pdf-pages']);
   });

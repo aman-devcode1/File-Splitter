@@ -1,5 +1,6 @@
 import { registerLoader } from './registry';
 import { byteEngine } from './shared/byte-split';
+import { prepareImage } from './images/heic';
 
 registerLoader('byte', async () => ({
   split: (file, _d, partSize) => byteEngine.split(file, partSize),
@@ -62,32 +63,38 @@ registerLoader('subtitle-cues', async () => {
 
 registerLoader('image-diag-tlbr', async () => {
   const m = await import('./images/image-split');
-  return { split: (f) => m.splitDiagonal(f, 'tl-br') };
+  return { split: async (f) => m.splitDiagonal(await prepareImage(f), 'tl-br') };
 });
 
 registerLoader('image-diag-trbl', async () => {
   const m = await import('./images/image-split');
-  return { split: (f) => m.splitDiagonal(f, 'tr-bl') };
+  return { split: async (f) => m.splitDiagonal(await prepareImage(f), 'tr-bl') };
 });
 
 registerLoader('image-h-percent', async () => {
   const m = await import('./images/image-split');
-  return { split: (f, d, p) => m.splitPercent(f, d, 'horizontal', p) };
+  return { split: async (f, d, p) => m.splitPercent(await prepareImage(f), d, 'horizontal', p) };
 });
 
 registerLoader('image-h-count', async () => {
   const m = await import('./images/image-split');
-  return { split: (f, d, n) => m.splitCount(f, d, 'horizontal', n), count: (f) => m.countImageAxis(f, 'horizontal') };
+  return {
+    split: async (f, d, n) => m.splitCount(await prepareImage(f), d, 'horizontal', n),
+    count: async (f) => m.countImageAxis(await prepareImage(f), 'horizontal'),
+  };
 });
 
 registerLoader('image-v-percent', async () => {
   const m = await import('./images/image-split');
-  return { split: (f, d, p) => m.splitPercent(f, d, 'vertical', p) };
+  return { split: async (f, d, p) => m.splitPercent(await prepareImage(f), d, 'vertical', p) };
 });
 
 registerLoader('image-v-count', async () => {
   const m = await import('./images/image-split');
-  return { split: (f, d, n) => m.splitCount(f, d, 'vertical', n), count: (f) => m.countImageAxis(f, 'vertical') };
+  return {
+    split: async (f, d, n) => m.splitCount(await prepareImage(f), d, 'vertical', n),
+    count: async (f) => m.countImageAxis(await prepareImage(f), 'vertical'),
+  };
 });
 
 registerLoader('media-time', async () => ({
