@@ -25,7 +25,7 @@
   --paper: #fff;
   --ink: var(--spruce);
   --ink-soft: color-mix(in srgb, var(--spruce) 88%, white);
-  --ink-muted: color-mix(in srgb, var(--spruce) 72%, white);
+  --ink-muted: color-mix(in srgb, var(--spruce) 75%, white);
   --ink-faint: color-mix(in srgb, var(--spruce) 58%, white);
   --line: color-mix(in srgb, var(--spruce) 14%, white);
   --line-strong: color-mix(in srgb, var(--spruce) 28%, white);
