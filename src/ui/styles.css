@@ -3344,3 +3344,105 @@ h4>.sec-icon {
     font-size: 1.9rem;
   }
 }
+
+/* Phone (below 600px): stacked diagram. Wide screens keep the SVG. */
+.jd-stack {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 0.8rem 0 0;
+}
+
+@media (max-width: 599px) {
+  .join-diagram {
+    display: none;
+  }
+
+  .jd-stack {
+    display: flex;
+  }
+}
+
+/* Three equal columns; each box sits in the centre of its column */
+.jd-stack .jd-parts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(100%, 22rem);
+}
+
+.jd-stack .jd-part {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  width: clamp(2.6rem, 10vw, 3.4rem);
+  padding: 0.6rem 0.3rem;
+  writing-mode: vertical-rl;
+  text-align: center;
+  white-space: nowrap;
+  font-family: 'Philosopher', serif;
+  font-weight: 700;
+  font-size: clamp(0.9rem, 2.4vw + 0.5rem, 1.05rem);
+  line-height: 1.3;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--court);
+  border-radius: 0.75rem;
+}
+
+/* Arrows: same dashed flow and arrowhead as the wide SVG */
+.jd-stack .jd-funnel {
+  display: block;
+  width: min(100%, 22rem);
+  height: auto;
+  overflow: visible;
+  margin: 0.2rem 0;
+}
+
+.jd-stack .jd-funnel path {
+  fill: none;
+  stroke: var(--court);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 7 6;
+  animation: jd-flow-v 1.2s linear infinite;
+}
+
+.jd-stack .jd-funnel .jd-head {
+  fill: var(--court);
+  stroke: none;
+  stroke-dasharray: none;
+  animation: none;
+}
+
+@keyframes jd-flow-v {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+
+.jd-stack .jd-out {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: min(100%, 22rem);
+  padding: clamp(0.7rem, 2.5vw, 0.9rem) 1rem;
+  text-align: center;
+  color: #fff;
+  background: var(--court);
+  border-radius: 1.1rem;
+}
+
+.jd-stack .jd-out strong {
+  font-family: 'Philosopher', serif;
+  font-weight: 700;
+  font-size: clamp(1.05rem, 3vw + 0.6rem, 1.3rem);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.jd-stack .jd-out span {
+    font-size: clamp(0.95rem, 2vw + 0.5rem, 1.05rem);
+  opacity: 0.9;
+}
