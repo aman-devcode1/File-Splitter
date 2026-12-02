@@ -37,12 +37,19 @@ export async function readFlv(file: File): Promise<Flv> {
         const d = pos + 11;
         const isVideo = type === 9 && size > 1;
         const isAudio = type === 8 && size > 1;
+        const videoCodec = isVideo ? (bytes[d] & 0x0f) : 0;
+        const videoPacketType = isVideo ? bytes[d + 1] : 0;
+        const audioCodec = isAudio ? (bytes[d] >> 4) : 0;
+        const audioPacketType = isAudio ? bytes[d + 1] : 0; // Second byte for audio packet type
         const keyframe = isVideo && (bytes[d] >> 4) === 1;
-        // Script (metadata), AVC sequence header and AAC sequence header: every part needs these.
-        const config =
-            type === 18 ||
-            (isVideo && (bytes[d] & 0x0f) === 7 && bytes[d + 1] === 0) ||
-            (isAudio && (bytes[d] >> 4) === 10 && bytes[d + 1] === 0);
+        // Script (metadata), AVC/HEVC/VP8/VP9/AV1 sequence header and AAC/Opus/FLAC sequence header: every part needs these.
+        // Video codecs: 7=AVC, 12=HEVC, 4=VP8, 5=VP9, 13=AV1 (Enhanced RTMP)
+        // Audio codecs: 10=AAC, 11=Opus, 14=FLAC (Enhanced RTMP)
+        const isVideoSeqHeader = isVideo && videoPacketType === 0 &&
+            (videoCodec === 7 || videoCodec === 12 || videoCodec === 4 || videoCodec === 5 || videoCodec === 13);
+        const isAudioSeqHeader = isAudio && audioPacketType === 0 &&
+            (audioCodec === 10 || audioCodec === 11 || audioCodec === 14);
+        const config = type === 18 || isVideoSeqHeader || isAudioSeqHeader;
 
         tags.push({ type, ts, keyframe, config, bytes: bytes.subarray(pos, end) });
         pos = end + 4;

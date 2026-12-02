@@ -9,14 +9,7 @@
     content="Split any file into byte-exact parts or playable pieces. 100% private, runs entirely in your browser.">
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 2.5H18.5L27 11V12.5L5 20.5V5.5A3 3 0 0 1 8 2.5Z' fill='%230FA241'/%3E%3Cpath d='M27 16V26.5A3 3 0 0 1 24 29.5H9.5A3 3 0 0 1 6.5 26.5V23.5L27 16Z' fill='%230FA241'/%3E%3C/svg%3E">
-  <script>
-    (function () {
-      var saved = null;
-      try { saved = localStorage.getItem('fs-theme'); } catch (e) { /* storage blocked */ }
-      var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    })();
-  </script>
+    <script src="/theme-init.js"></script>
   <link rel="stylesheet" href="/src/ui/styles.css">
 </head>
 
@@ -50,14 +43,16 @@
 
       <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navPanel"
         aria-label="Open menu">
-                <span class="nav-toggle-mark" aria-hidden="true">
+        <span class="nav-toggle-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <!-- Top piece of the file -->
             <path class="lg-1" d="M8 2.5H18.5L27 11V12.5L5 20.5V5.5A3 3 0 0 1 8 2.5Z" fill="url(#fs-grad-top)" />
             <!-- Dog-ear (folded corner) -->
-            <path class="lg-2" d="M18.5 2.5L27 11H20.5A2 2 0 0 1 18.5 9V2.5Z" style="fill: var(--court-light);" fill-opacity="0.72" />
+            <path class="lg-2" d="M18.5 2.5L27 11H20.5A2 2 0 0 1 18.5 9V2.5Z" style="fill: var(--court-light);"
+              fill-opacity="0.72" />
             <!-- Bottom slice -->
-            <path class="lg-3" d="M27 16V26.5A3 3 0 0 1 24 29.5H9.5A3 3 0 0 1 6.5 26.5V23.5L27 16Z" fill="url(#fs-grad-bot)" />
+            <path class="lg-3" d="M27 16V26.5A3 3 0 0 1 24 29.5H9.5A3 3 0 0 1 6.5 26.5V23.5L27 16Z"
+              fill="url(#fs-grad-bot)" />
           </svg>
         </span>
       </button>
@@ -224,51 +219,6 @@
         <button id="reportOpen" type="button" class="btn btn-primary" hidden>Report a problem</button>
       </div>
       <p id="progress" class="muted small" role="status" aria-live="polite"></p>
-    </section>
-
-    <div id="reportBackdrop" class="report-backdrop" aria-hidden="true"></div>
-    <section id="reportForm" class="card report-panel" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
-      <div class="report-head">
-        <h2 id="reportTitle">
-          <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <path d="M5 21V4" />
-            <path d="M5 4h11l-2 4 2 4H5" />
-          </svg>
-          Report a problem
-        </h2>
-        <button id="reportClose" type="button" class="report-close" aria-label="Close">&times;</button>
-      </div>
-
-      <div class="field-block">
-        <span id="kindTitle" class="field-title">Problem Type</span>
-        <div class="custom-select" id="kindWrap">
-          <button type="button" id="kindBtn" class="custom-select-btn" aria-haspopup="listbox" aria-expanded="false"
-            aria-labelledby="kindTitle kindLabel">
-            <span id="kindLabel">Unsupported format</span>
-          </button>
-          <ul id="kindList" class="custom-select-list" role="listbox" aria-labelledby="kindTitle" hidden></ul>
-          <input type="hidden" id="reportKind" value="unsupported-format" />
-        </div>
-      </div>
-
-      <label>File Extension
-        <input id="reportFormat" type="text" maxlength="11" value="." placeholder=".abc" autocomplete="off" />
-        <span id="reportFormatError" class="field-error" hidden></span>
-      </label>
-      <label>Problem Details (required, up to 500 characters)
-        <textarea id="reportText" maxlength="500" disabled></textarea>
-        <span id="reportTextError" class="field-error" hidden></span>
-      </label>
-      <label>Your Email (required, so we can reply)
-        <input id="reportEmail" type="email" maxlength="120" autocomplete="email" />
-        <span id="reportEmailError" class="field-error" hidden></span>
-      </label>
-      <label class="check-row"><input id="reportWithName" type="checkbox" /> Include the file name in the report</label>
-      <input id="reportWebsite" class="hp-field" type="text" name="website" tabindex="-1" autocomplete="off"
-        aria-hidden="true" />
-      <button id="reportSend" type="button" class="btn btn-primary" disabled>Send Report</button>
-      <p id="reportStatus" class="report-status" role="status" aria-live="polite"></p>
     </section>
 
     <section class="card" id="result" aria-labelledby="result-heading" hidden>
@@ -831,6 +781,51 @@
       </details>
     </section>
   </main>
+
+  <div id="reportBackdrop" class="report-backdrop" aria-hidden="true"></div>
+  <section id="reportForm" class="card report-panel" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div class="report-head">
+      <h2 id="reportTitle">
+        <svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M5 21V4" />
+          <path d="M5 4h11l-2 4 2 4H5" />
+        </svg>
+        Report a problem
+      </h2>
+      <button id="reportClose" type="button" class="report-close" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="field-block">
+      <span id="kindTitle" class="field-title">Problem Type</span>
+      <div class="custom-select" id="kindWrap">
+        <button type="button" id="kindBtn" class="custom-select-btn" aria-haspopup="listbox" aria-expanded="false"
+          aria-labelledby="kindTitle kindLabel">
+          <span id="kindLabel">Unsupported format</span>
+        </button>
+        <ul id="kindList" class="custom-select-list" role="listbox" aria-labelledby="kindTitle" hidden></ul>
+        <input type="hidden" id="reportKind" value="unsupported-format" />
+      </div>
+    </div>
+
+    <label>File Extension
+      <input id="reportFormat" type="text" maxlength="11" value="." placeholder=".abc" autocomplete="off" />
+      <span id="reportFormatError" class="field-error" hidden></span>
+    </label>
+    <label>Problem Details (required, up to 500 characters)
+      <textarea id="reportText" maxlength="500" disabled></textarea>
+      <span id="reportTextError" class="field-error" hidden></span>
+    </label>
+    <label>Your Email (required, so we can reply)
+      <input id="reportEmail" type="email" maxlength="120" autocomplete="email" />
+      <span id="reportEmailError" class="field-error" hidden></span>
+    </label>
+    <label class="check-row"><input id="reportWithName" type="checkbox" /> Include the file name in the report</label>
+    <input id="reportWebsite" class="hp-field" type="text" name="website" tabindex="-1" autocomplete="off"
+      aria-hidden="true" />
+    <button id="reportSend" type="button" class="btn btn-primary" disabled>Send Report</button>
+    <p id="reportStatus" class="report-status" role="status" aria-live="polite"></p>
+  </section>
 
   <footer class="site-footer">
     <div class="container">

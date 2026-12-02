@@ -6,6 +6,7 @@ const UNREADABLE = 'This Matroska or WebM file could not be read. Byte split wor
 const LIVE = 'This file uses unknown-size clusters (a live stream), so it cannot be cut by length yet.';
 
 const EBML = 0x1a45dfa3;
+const DOCTYPE = 0x4282; // DocType inside EBML header
 const SEGMENT = 0x18538067;
 const INFO = 0x1549a966;
 const TIMECODE_SCALE = 0x2ad7b1;
@@ -16,6 +17,8 @@ const TIMECODE = 0xe7;
 const SIMPLE_BLOCK = 0xa3;
 const BLOCK_GROUP = 0xa0;
 const REFERENCE_BLOCK = 0xfb;
+const CUES = 0x1c53bb6b;
+const SEEK_HEAD = 0x114d9b74;
 
 const SEGMENT_HEADER = new Uint8Array([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
 
@@ -39,9 +42,12 @@ interface ClusterInfo {
 interface Parsed {
   readonly b: Uint8Array<ArrayBuffer>;
   readonly ebml: El;
+  readonly docType: string;
   readonly info: El | null;
   readonly durEl: El | null;
   readonly tracks: El;
+  readonly cues: El | null;
+  readonly seekHead: El | null;
   readonly scale: number;
   /** Seconds, or null when the file has no Duration element. */
   readonly duration: number | null;
@@ -123,9 +129,20 @@ async function parse(file: File): Promise<Parsed> {
     const seg = top.find((e) => e.id === SEGMENT);
     if (!ebml || !seg) throw new Error(UNREADABLE);
 
+    // Read DocType from EBML header (for WebM vs Matroska detection)
+    let docType = 'matroska';
+    const ebmlKids = children(b, ebml.dataStart, ebml.end);
+    const dt = ebmlKids.find((e) => e.id === DOCTYPE);
+    if (dt) {
+      const decoder = new TextDecoder();
+      docType = decoder.decode(b.slice(dt.dataStart, dt.end));
+    }
+
     const segKids = children(b, seg.dataStart, seg.end);
     const info = segKids.find((e) => e.id === INFO) ?? null;
     const tracks = segKids.find((e) => e.id === TRACKS);
+    const cues = segKids.find((e) => e.id === CUES) ?? null;
+    const seekHead = segKids.find((e) => e.id === SEEK_HEAD) ?? null;
     if (!tracks) throw new Error(UNREADABLE);
 
     let scale = 1_000_000; // default: 1 ms per tick
@@ -141,7 +158,7 @@ async function parse(file: File): Promise<Parsed> {
 
     const clusters = segKids.filter((e) => e.id === CLUSTER).map((c) => analyze(b, c));
     if (clusters.length === 0) throw new Error(UNREADABLE);
-    return { b, ebml, info, durEl, tracks, scale, duration, clusters };
+    return { b, ebml, docType, info, durEl, tracks, cues, seekHead, scale, duration, clusters };
   } catch (e) {
     if (e instanceof Error && e.message === LIVE) throw e;
     throw new Error(UNREADABLE);
@@ -167,7 +184,7 @@ function encodeUint(v: number, len: number): Uint8Array<ArrayBuffer> {
 
 /** Cuts an MKV/WebM into clips of about clipSeconds, at key frames. No re-encoding. */
 export async function splitMkv(file: File, clipSeconds: number): Promise<SplitPart[]> {
-  const { b, ebml, info, durEl, tracks, scale, duration, clusters } = await parse(file);
+  const { b, ebml, docType, info, durEl, tracks, cues, seekHead, scale, duration, clusters } = await parse(file);
   const n = clusters.length;
 
   const secs = Float64Array.from(clusters, (c) => (c.ticks * scale) / 1e9);
@@ -180,6 +197,9 @@ export async function splitMkv(file: File, clipSeconds: number): Promise<SplitPa
 
   const cuts = planCuts(secs, sync, totalSec, clipSeconds, n);
   const count = cuts.length - 1;
+
+  // Choose MIME type based on DocType
+  const mimeType = docType === 'webm' ? 'video/webm' : 'video/x-matroska';
 
   const parts: SplitPart[] = [];
   for (let i = 0; i < count; i++) {
@@ -205,6 +225,10 @@ export async function splitMkv(file: File, clipSeconds: number): Promise<SplitPa
 
     pieces.push(b.slice(tracks.start, tracks.end));
 
+    // Include Cues and SeekHead for better seeking performance in players
+    if (seekHead) pieces.push(b.slice(seekHead.start, seekHead.end));
+    if (cues) pieces.push(b.slice(cues.start, cues.end));
+
     for (let k = from; k < to; k++) {
       const c = clusters[k];
       pieces.push(b.slice(c.el.start, c.tcStart)); // cluster header and anything before Timecode
@@ -215,7 +239,7 @@ export async function splitMkv(file: File, clipSeconds: number): Promise<SplitPa
 
     parts.push({
       name: partFileName(file.name, i, count),
-      blob: new Blob(pieces, { type: 'video/x-matroska' }),
+      blob: new Blob(pieces, { type: mimeType }),
     });
   }
   return parts;

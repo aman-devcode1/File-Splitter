@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import {
     detectFile,
     modesFor,
@@ -23,12 +22,13 @@ import './motion.css';
 import { initHeadingIcons } from './icons';
 import { initTheme } from './theme';
 
-
 import '@fontsource/philosopher/400.css';
 import '@fontsource/philosopher/700.css';
 import { initNav } from './nav';
 import { showModeNote } from './modeNote';
 import { initJoinGuide } from './joinGuide';
+import { initReportInert } from './reportInert';
+import { initFocusTrap } from './focusTrap';
 
 const solvedData = solvedJson as SolvedData;
 
@@ -149,6 +149,26 @@ let currentParts: SplitPart[] = [];
 let rowLinks: HTMLAnchorElement[] = [];
 /** Indexes of parts downloaded at least once, so the button can say "Download again". */
 let downloaded = new Set<number>();
+/** Table rows are added 200 at a time, so a huge split does not freeze the page. */
+const ROWS_PER_PAGE = 200;
+let rowsShown = 0;
+let moreBtn: HTMLButtonElement | null = null;
+/** Above this size, the browser may run out of memory while splitting. */
+const LARGE_FILE_BYTES = 500 * 1024 * 1024;
+const SPLIT_FAILED = 'The split could not be completed. Try a larger part size, or try again.';
+const READ_FAILED = 'The file could not be read. Try again, or choose another file.';
+
+/** Converts a caught error into a short user-facing message. */
+function friendlyError(e: unknown): string {
+    if (e instanceof Error) {
+        const m = e.message;
+        if (m.includes('Out of memory') || m.includes('OOM')) return 'Your browser ran out of memory. Close other tabs and try a larger part size.';
+        if (m.includes('Failed to fetch') || m.includes('network')) return 'A network error occurred. Check your connection and try again.';
+        if (m.includes('Worker') || m.includes('worker')) return 'A background task failed. Please try again.';
+        if (m.includes('WASM') || m.includes('wasm')) return 'The archive engine failed to load. Reload the page and try again.';
+    }
+    return SPLIT_FAILED;
+}
 
 function isImageCount(mode: ModeDefinition): boolean {
     return mode.engine === 'image-h-count' || mode.engine === 'image-v-count';
@@ -174,6 +194,9 @@ function clearResult(): void {
     currentParts = [];
     rowLinks = [];
     downloaded = new Set<number>();
+    rowsShown = 0;
+    moreBtn?.remove();
+    moreBtn = null;
     els.result.hidden = true;
     els.partRows.innerHTML = '';
     els.zipAll.hidden = true;
@@ -418,6 +441,7 @@ async function loadFile(f: File): Promise<void> {
     els.fsize.textContent = `${fmt(f.size)} (${f.size.toLocaleString('en-US')} bytes)`;
     els.ftype.textContent = 'Detecting...';
     els.fileinfo.hidden = false;
+    updateLargeFileNote(f);
     els.setup.hidden = false;
     els.split.hidden = false;
     els.durationRow.hidden = true;
@@ -429,7 +453,8 @@ async function loadFile(f: File): Promise<void> {
     } catch (e) {
         if (id === runId) {
             els.ftype.textContent = 'Unknown (could not be read)';
-            setError(e instanceof Error ? e.message : 'The file could not be read.');
+            console.error(e);
+            setError(friendlyError(e));
         }
         return;
     }
@@ -497,7 +522,8 @@ async function doSplit(): Promise<void> {
         els.progress.textContent = '';
     } catch (e) {
         if (id === runId) {
-            setError(e instanceof Error ? e.message : 'Split failed.');
+            console.error(e);
+            setError(friendlyError(e));
             els.progress.textContent = '';
         }
     } finally {
@@ -524,10 +550,30 @@ function renderParts(parts: SplitPart[]): void {
     els.summary.textContent = `${parts.length} ${word}, ${fmt(totalBytes)} in total. Nothing was uploaded.`;
     els.zipAll.hidden = parts.length < 2;
 
+    // Links are created now (they are not in the page yet). Rows are added in pages below.
     parts.forEach((p, i) => {
         const url = URL.createObjectURL(p.blob);
         urls.push(url);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = p.name;
+        a.className = 'btn btn-small';
+        a.dataset.ico = 'download';
+        a.textContent = 'Download';
+        a.addEventListener('click', () => markDownloaded(i));
+        rowLinks.push(a);
+    });
 
+    showMoreRows();
+    scrollToSection(els.result);
+}
+
+/** Adds the next page of rows in one DOM insert, then updates the "Show more" button. */
+function showMoreRows(): void {
+    const end = Math.min(rowsShown + ROWS_PER_PAGE, currentParts.length);
+    const frag = document.createDocumentFragment();
+    for (let i = rowsShown; i < end; i++) {
+        const p = currentParts[i];
         const tr = document.createElement('tr');
         const tdName = document.createElement('td');
         tdName.className = 'name';
@@ -536,21 +582,30 @@ function renderParts(parts: SplitPart[]): void {
         tdSize.textContent = fmt(p.blob.size);
         const tdBtn = document.createElement('td');
         tdBtn.className = 'action';
-
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = p.name;
-        a.className = 'btn btn-small';
-        a.dataset.ico = 'download';
-        a.textContent = 'Download';
-        a.addEventListener('click', () => markDownloaded(i));
-
-        rowLinks.push(a);
-        tdBtn.appendChild(a);
+        tdBtn.appendChild(rowLinks[i]);
         tr.append(tdName, tdSize, tdBtn);
-        els.partRows.appendChild(tr);
-    });
-    scrollToSection(els.result);
+        frag.appendChild(tr);
+    }
+    els.partRows.appendChild(frag);
+    rowsShown = end;
+    renderMoreButton();
+}
+
+function renderMoreButton(): void {
+    const remaining = currentParts.length - rowsShown;
+    if (remaining <= 0) {
+        moreBtn?.remove();
+        moreBtn = null;
+        return;
+    }
+    if (!moreBtn) {
+        moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'btn btn-small';
+        moreBtn.addEventListener('click', () => showMoreRows());
+        els.partRows.closest('.table-wrap')?.after(moreBtn);
+    }
+    moreBtn.textContent = `Show ${Math.min(ROWS_PER_PAGE, remaining)} more (${remaining} left)`;
 }
 
 /** Packs all parts into one ZIP. Parts are already compressed (images, PDFs), so ZIP stores them as is. */
@@ -560,6 +615,8 @@ async function downloadAllZip(): Promise<void> {
     els.progress.textContent = 'Building ZIP...';
 
     try {
+        // Loaded only when the user asks for a ZIP, so the first page load stays small.
+        const { default: JSZip } = await import('jszip');
         const zip = new JSZip();
         for (const p of currentParts) zip.file(p.name, p.blob);
         const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
@@ -575,8 +632,9 @@ async function downloadAllZip(): Promise<void> {
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
 
         currentParts.forEach((_, i) => markDownloaded(i));
-    } catch {
-        setError('The ZIP could not be built. Try downloading the parts one by one.');
+    } catch (e) {
+        console.error(e);
+        setError(friendlyError(e));
     } finally {
         els.zipAll.disabled = false;
         els.progress.textContent = '';
@@ -599,6 +657,7 @@ function reset(): void {
     els.estimate.textContent = '';
     els.progress.textContent = '';
     els.fileinfo.hidden = true;
+    updateLargeFileNote(null);
     $<HTMLElement>('reportOpen').hidden = true;
     els.setup.hidden = true;
     els.split.hidden = true;
@@ -661,6 +720,24 @@ function renderSolved(): void {
     $<HTMLElement>('solvedQuiet').textContent = fallbackMessage(solvedData, now) ?? '';
 }
 
+/** Shows a notice under the file details when the file is very large. */
+function updateLargeFileNote(f: File | null): void {
+    let note: HTMLElement | null = document.getElementById('largeFileNote');
+    if (!f || f.size <= LARGE_FILE_BYTES) {
+        note?.remove();
+        return;
+    }
+    if (!note) {
+        note = document.createElement('p');
+        note.id = 'largeFileNote';
+        note.className = 'alert alert-info';
+        note.setAttribute('role', 'note');
+        els.fileinfo.after(note);
+    }
+    note.textContent =
+        'This file is larger than 500 MB. Your browser may run out of memory while splitting. Close other tabs first, and choose a larger part size to make fewer parts.';
+}
+
 $<HTMLElement>('reportOpen').addEventListener('click', () => {
     const menuBtn = document.getElementById('navToggle');
     if (menuBtn?.getAttribute('aria-expanded') === 'true') menuBtn.click();
@@ -677,4 +754,6 @@ initHeadingIcons();
 initJoinGuide();
 initMotion();
 initTheme();
+initFocusTrap();
+initReportInert();
 initNav();

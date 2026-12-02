@@ -10,7 +10,6 @@ import {
   parseMoov,
   payloadStart,
   readBoxes,
-  runs,
   toArrayBuffer,
   topLevelBoxes,
   u32Flat,
@@ -19,6 +18,7 @@ import {
   type Movie,
   type Track,
 } from './mp4';
+import { mdatHeader, runs, flatRuns, concatBytes } from '../shared/mp4-utils';
 
 interface Sample {
   readonly size: number;
@@ -122,20 +122,6 @@ function cttsBox(samples: Sample[]): Uint8Array {
   return fullBox('ctts', 1, 0, body);
 }
 
-function mdatHeader(payload: number): Uint8Array {
-  const large = payload + 8 > 0xffffffff;
-  const out = new Uint8Array(large ? 16 : 8);
-  const v = new DataView(out.buffer);
-  if (large) {
-    v.setUint32(0, 1);
-    v.setBigUint64(8, BigInt(payload + 16));
-  } else {
-    v.setUint32(0, payload + 8);
-  }
-  out.set(ascii('mdat'), 4);
-  return out;
-}
-
 /** One trak box with a complete sample table. All samples are in one chunk at `offset`. */
 function trackBox(t: Track, samples: Sample[], offset: number, movieTs: number): Uint8Array {
   const n = samples.length;
@@ -160,23 +146,8 @@ function trackBox(t: Track, samples: Sample[], offset: number, movieTs: number):
   const minf = box('minf', ...t.minfExtras, stbl);
   const mdia = box('mdia', withDuration(t.mdhd, 16, total), t.hdlr, minf);
   const tkhd = withDuration(t.tkhd, 20, (total * movieTs) / t.timescale);
-  return box('trak', tkhd, mdia);
-}
-
-function flatRuns(rs: { count: number; value: number }[]): number[] {
-  const out = [rs.length];
-  for (const r of rs) out.push(r.count, r.value);
-  return out;
-}
-
-function concatBytes(parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
-  let pos = 0;
-  for (const p of parts) {
-    out.set(p, pos);
-    pos += p.length;
-  }
-  return out;
+  // Include track-level extra boxes (edts, etc.) after mdia
+  return box('trak', tkhd, mdia, ...t.trackExtras);
 }
 
 /** File pieces for one track's samples. Neighbouring samples are merged into one slice. */
