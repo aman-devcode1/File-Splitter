@@ -3319,6 +3319,7 @@ h4>.sec-icon {
     border-radius: var(--radius-sm);
     text-align: center;
     line-height: 1.35;
+    font-size: .96rem;
   }
 
   .input-suffix {
@@ -3350,7 +3351,7 @@ h4>.sec-icon {
 /* Very small phones (340px and below) */
 @media (max-width: 340px) {
   .badge-highlight {
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     padding: 0.5rem 0.9rem;
   }
 
