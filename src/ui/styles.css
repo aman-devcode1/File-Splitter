@@ -2327,6 +2327,20 @@ h4 {
   text-align: center;
 }
 
+@media (max-width: 424px) {
+  .box-info .box-header {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+}
+
+@media (max-width: 424px) {
+  .box-info .box-header strong {
+    font-size: 1.03rem;
+    
+  }
+}
+
 /* ---------- Header nav: hover animation and active section ---------- */
 .site-header nav a::after {
   content: "";
