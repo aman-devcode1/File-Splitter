@@ -29,6 +29,7 @@ import { showModeNote } from './modeNote';
 import { initJoinGuide } from './joinGuide';
 import { initReportInert } from './reportInert';
 import { initFocusTrap } from './focusTrap';
+import { needsPanel, pageCount, pageRange, clampPage, shortenName, pageItems, fitRows } from './partsPaging';
 
 const solvedData = solvedJson as SolvedData;
 
@@ -75,6 +76,19 @@ const els = {
     summary: $<HTMLElement>('summary'),
     partRows: $<HTMLElement>('partRows'),
     zipAll: $<HTMLButtonElement>('zipAll'),
+    partsOpen: $<HTMLButtonElement>('partsOpen'),
+    partsTable: $<HTMLElement>('partsTable'),
+    partsBackdrop: $<HTMLElement>('partsBackdrop'),
+    partsPanel: $<HTMLElement>('partsPanel'),
+    partsTitle: $<HTMLElement>('partsTitle'),
+    partsClose: $<HTMLButtonElement>('partsClose'),
+    partsZip: $<HTMLButtonElement>('partsZip'),
+    panelRange: $<HTMLElement>('panelRange'),
+    panelList: $<HTMLElement>('panelList'),
+    panelRows: $<HTMLElement>('panelRows'),
+    pageNums: $<HTMLElement>('pageNums'),
+    pagePrev: $<HTMLButtonElement>('pagePrev'),
+    pageNext: $<HTMLButtonElement>('pageNext'),
     valueSuffix: $<HTMLElement>('valueSuffix'),
     durationRow: $<HTMLElement>('fdurationRow'),
     duration: $<HTMLElement>('fduration'),
@@ -149,10 +163,13 @@ let currentParts: SplitPart[] = [];
 let rowLinks: HTMLAnchorElement[] = [];
 /** Indexes of parts downloaded at least once, so the button can say "Download again". */
 let downloaded = new Set<number>();
-/** Table rows are added 200 at a time, so a huge split does not freeze the page. */
-const ROWS_PER_PAGE = 200;
-let rowsShown = 0;
-let moreBtn: HTMLButtonElement | null = null;
+/** The panel's current page, and how many rows fit on one page. */
+let panelPage = 0;
+let panelPerPage = 10;
+/** The button or control that opened the panel, so focus can return to it. */
+let panelOpener: HTMLElement | null = null;
+/** Rows drawn first when measuring the panel, before the real count is known. */
+const PANEL_SAMPLE_ROWS = 10;
 /** Above this size, the browser may run out of memory while splitting. */
 const LARGE_FILE_BYTES = 500 * 1024 * 1024;
 const SPLIT_FAILED = 'The split could not be completed. Try a larger part size, or try again.';
@@ -194,11 +211,12 @@ function clearResult(): void {
     currentParts = [];
     rowLinks = [];
     downloaded = new Set<number>();
-    rowsShown = 0;
-    moreBtn?.remove();
-    moreBtn = null;
+    panelPage = 0;
+    closeParts();
     els.result.hidden = true;
     els.partRows.innerHTML = '';
+    els.partsOpen.hidden = true;
+    els.partsTable.hidden = false;
     els.zipAll.hidden = true;
 }
 
@@ -535,9 +553,56 @@ function markDownloaded(i: number): void {
     downloaded.add(i);
     const link = rowLinks[i];
     if (link) {
-        link.textContent = 'Download again';
+        setLinkLabel(link, 'Download again', currentParts[i].name);
         link.dataset.again = 'true';
     }
+}
+
+const nameCtx = document.createElement('canvas').getContext('2d');
+
+/** Shortens each file name cell to the width it has, keeping the PART number visible. */
+function fitNameCells(root: ParentNode): void {
+    if (!nameCtx) return;
+    root.querySelectorAll<HTMLElement>('td.name[data-full]').forEach((td) => {
+        const full = td.dataset.full ?? '';
+        const cs = getComputedStyle(td);
+        const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        nameCtx.font = cs.font;
+        td.textContent = shortenName(full, (s) => nameCtx.measureText(s).width <= room);
+    });
+}
+
+function downloadIcon(): Element {
+    const tpl = document.createElement('template');
+    tpl.innerHTML =
+        '<svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>';
+    return tpl.content.firstElementChild as Element;
+}
+
+/** Sets a download link's text. The text is hidden on phones, where only the icon shows. */
+function setLinkLabel(a: HTMLAnchorElement, label: string, name: string): void {
+    const text = document.createElement('span');
+    text.className = 'btn-text';
+    text.textContent = label;
+    a.replaceChildren(text, downloadIcon());
+    a.setAttribute('aria-label', `${label} ${name}`);
+}
+
+function buildRow(i: number): HTMLTableRowElement {
+    const p = currentParts[i];
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.className = 'name';
+    tdName.dataset.full = p.name;
+    tdName.title = p.name;
+    tdName.textContent = p.name;
+    const tdSize = document.createElement('td');
+    tdSize.textContent = fmt(p.blob.size);
+    const tdBtn = document.createElement('td');
+    tdBtn.className = 'action';
+    tdBtn.appendChild(rowLinks[i]);
+    tr.append(tdName, tdSize, tdBtn);
+    return tr;
 }
 
 function renderParts(parts: SplitPart[]): void {
@@ -548,9 +613,14 @@ function renderParts(parts: SplitPart[]): void {
     const totalBytes = parts.reduce((s, p) => s + p.blob.size, 0);
     const word = parts.length === 1 ? 'part' : 'parts';
     els.summary.textContent = `${parts.length} ${word}, ${fmt(totalBytes)} in total. Nothing was uploaded.`;
-    els.zipAll.hidden = parts.length < 2;
 
-    // Links are created now (they are not in the page yet). Rows are added in pages below.
+    // Top right of the result card: ZIP for a short list, "View all parts" for a long one.
+    const panelMode = needsPanel(parts.length);
+    els.zipAll.hidden = panelMode || parts.length < 2;
+    els.partsOpen.hidden = !panelMode;
+    els.partsTable.hidden = panelMode;
+
+    // Links are created now (they are not in the page yet).
     parts.forEach((p, i) => {
         const url = URL.createObjectURL(p.blob);
         urls.push(url);
@@ -559,59 +629,174 @@ function renderParts(parts: SplitPart[]): void {
         a.download = p.name;
         a.className = 'btn btn-small';
         a.dataset.ico = 'download';
-        a.textContent = 'Download';
+        setLinkLabel(a, 'Download', p.name);
         a.addEventListener('click', () => markDownloaded(i));
         rowLinks.push(a);
     });
 
-    showMoreRows();
-    scrollToSection(els.result);
+    if (panelMode) {
+        openParts();
+    } else {
+        els.partRows.replaceChildren(...parts.map((_, i) => buildRow(i)));
+        fitNameCells(els.partsTable);
+        scrollToSection(els.result);
+    }
 }
 
-/** Adds the next page of rows in one DOM insert, then updates the "Show more" button. */
-function showMoreRows(): void {
-    const end = Math.min(rowsShown + ROWS_PER_PAGE, currentParts.length);
+function openParts(): void {
+    if (!needsPanel(currentParts.length)) return;
+    panelOpener = document.activeElement as HTMLElement | null;
+    els.partsBackdrop.hidden = false;
+    els.partsPanel.hidden = false;
+    els.partsPanel.classList.remove('is-closing');
+    document.documentElement.classList.add('parts-open');
+    setPageInert(true);
+    panelPage = 0;
+    sizePanel();
+    // Force a layout first, so the browser sees the closed state and then animates to open.
+    void els.partsPanel.offsetWidth;
+    els.partsBackdrop.classList.add('is-open');
+    els.partsPanel.classList.add('is-open');
+    els.partsTitle.focus({ preventScroll: true });
+}
+
+function closeParts(): void {
+    if (els.partsPanel.hidden || els.partsPanel.classList.contains('is-closing')) return;
+    els.partsPanel.classList.remove('is-open');
+    els.partsBackdrop.classList.remove('is-open');
+    els.partsPanel.classList.add('is-closing');
+
+    const finish = (): void => {
+        // If the panel was opened again during the animation, leave it open.
+        if (!els.partsPanel.classList.contains('is-closing')) return;
+        els.partsPanel.hidden = true;
+        els.partsBackdrop.hidden = true;
+        els.partsPanel.classList.remove('is-closing');
+        els.panelRows.replaceChildren();
+        document.documentElement.classList.remove('parts-open');
+        setPageInert(false);
+        panelOpener?.focus();
+        panelOpener = null;
+    };
+
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) finish();
+    else window.setTimeout(finish, 400);
+}
+
+/** Makes the page behind the panel inert, so Tab and screen readers stay in the panel. */
+function setPageInert(on: boolean): void {
+    for (const child of Array.from(document.body.children) as HTMLElement[]) {
+        if (child === els.partsPanel || child === els.partsBackdrop) continue;
+        child.inert = on;
+    }
+}
+
+/** Measures the panel and picks the rows per page, so the list fits without scrolling. */
+function sizePanel(): void {
+    panelPerPage = PANEL_SAMPLE_ROWS;
+    renderPanelPage();
+    const rowPx = els.panelRows.querySelector('tr')?.getBoundingClientRect().height ?? 56;
+    const headPx = els.panelList.querySelector('thead')?.getBoundingClientRect().height ?? 40;
+    panelPerPage = fitRows(els.panelList.clientHeight, headPx, rowPx);
+    renderPanelPage();
+}
+
+function renderPanelPage(): void {
+    const count = currentParts.length;
+    panelPage = clampPage(panelPage, panelPerPage, count);
+    const { start, end } = pageRange(panelPage, panelPerPage, count);
+
     const frag = document.createDocumentFragment();
-    for (let i = rowsShown; i < end; i++) {
-        const p = currentParts[i];
-        const tr = document.createElement('tr');
-        const tdName = document.createElement('td');
-        tdName.className = 'name';
-        tdName.textContent = p.name;
-        const tdSize = document.createElement('td');
-        tdSize.textContent = fmt(p.blob.size);
-        const tdBtn = document.createElement('td');
-        tdBtn.className = 'action';
-        tdBtn.appendChild(rowLinks[i]);
-        tr.append(tdName, tdSize, tdBtn);
-        frag.appendChild(tr);
-    }
-    els.partRows.appendChild(frag);
-    rowsShown = end;
-    renderMoreButton();
+    for (let i = start; i < end; i++) frag.appendChild(buildRow(i));
+    els.panelRows.replaceChildren(frag);
+    fitNameCells(els.panelList);
+    els.panelList.scrollTop = 0;
+
+    const pages = pageCount(count, panelPerPage);
+    els.panelRange.textContent = `Parts ${start + 1} to ${end} of ${count}`;
+    els.pagePrev.disabled = panelPage === 0;
+    els.pageNext.disabled = panelPage >= pages - 1;
+    renderPageNumbers(pages);
 }
 
-function renderMoreButton(): void {
-    const remaining = currentParts.length - rowsShown;
-    if (remaining <= 0) {
-        moreBtn?.remove();
-        moreBtn = null;
-        return;
-    }
-    if (!moreBtn) {
-        moreBtn = document.createElement('button');
-        moreBtn.type = 'button';
-        moreBtn.className = 'btn btn-small';
-        moreBtn.addEventListener('click', () => showMoreRows());
-        els.partRows.closest('.table-wrap')?.after(moreBtn);
-    }
-    moreBtn.textContent = `Show ${Math.min(ROWS_PER_PAGE, remaining)} more (${remaining} left)`;
+function pageButton(item: number, current: boolean): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'page-btn';
+    b.setAttribute('aria-label', `Page ${item}`);
+    if (current) b.setAttribute('aria-current', 'page');
+
+    const tpl = document.createElement('template');
+    tpl.innerHTML =
+        '<svg class="page-file" viewBox="0 0 32 40" aria-hidden="true" focusable="false"><path d="M4 2.5h16.5L28 10v27.5a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 4 37.5z"/><path d="M20.5 2.5V10H28"/></svg>';
+    const label = document.createElement('span');
+    label.textContent = String(item);
+    b.append(tpl.content.firstElementChild as Element, label);
+
+        b.addEventListener('click', () => goToPage(item - 1, item - 1 >= panelPage ? 1 : -1));
+    return b;
+}
+
+function renderPageNumbers(pages: number): void {
+    const compact = window.matchMedia('(max-width: 520px)').matches;
+    const items = pageItems(panelPage + 1, pages, compact).map((item) => {
+        if (item === 'gap') {
+            const gap = document.createElement('span');
+            gap.className = 'page-gap';
+            gap.textContent = '…';
+            gap.setAttribute('aria-hidden', 'true');
+            return gap;
+        }
+        return pageButton(item, item === panelPage + 1);
+    });
+    els.pageNums.replaceChildren(...items);
+}
+
+/** Moves to a page. dir is 1 for forward, -1 for back. */
+function goToPage(page: number, dir: 1 | -1 = 1): void {
+    const fromLeft = currentPageLeft();
+    panelPage = page;
+    renderPanelPage();
+    // Restart the slide animation on the rows.
+    els.panelRows.classList.remove('slide-next', 'slide-prev');
+    void els.panelRows.offsetWidth;
+    els.panelRows.classList.add(dir === 1 ? 'slide-next' : 'slide-prev');
+    slideActivePage(fromLeft);
+    els.partsTitle.focus({ preventScroll: true });
+}
+
+/** Left edge of the current page number icon, or null if there is none. */
+function currentPageLeft(): number | null {
+    const el = els.pageNums.querySelector<HTMLElement>('.page-btn[aria-current="page"] .page-file');
+    return el ? el.getBoundingClientRect().left : null;
+}
+
+/** The new current number slides in from where the previous one was. */
+function slideActivePage(fromLeft: number | null): void {
+    if (fromLeft === null) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = els.pageNums.querySelector<HTMLElement>('.page-btn[aria-current="page"] .page-file');
+    if (!el || typeof el.animate !== 'function') return;
+    const dx = fromLeft - el.getBoundingClientRect().left;
+    el.animate(
+        [
+            { transform: `translateX(${dx}px) scale(1.3)` },
+            { transform: 'translateX(0) scale(1.3)' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+}
+
+function setZipBusy(busy: boolean): void {
+    els.zipAll.disabled = busy;
+    els.partsZip.disabled = busy;
 }
 
 /** Packs all parts into one ZIP. Parts are already compressed (images, PDFs), so ZIP stores them as is. */
 async function downloadAllZip(): Promise<void> {
     if (!file || currentParts.length === 0) return;
-    els.zipAll.disabled = true;
+    setZipBusy(true);
     els.progress.textContent = 'Building ZIP...';
 
     try {
@@ -636,7 +821,7 @@ async function downloadAllZip(): Promise<void> {
         console.error(e);
         setError(friendlyError(e));
     } finally {
-        els.zipAll.disabled = false;
+        setZipBusy(false);
         els.progress.textContent = '';
     }
 }
@@ -697,6 +882,26 @@ els.unit.addEventListener('change', checkInput);
 els.splitBtn.addEventListener('click', () => void doSplit());
 els.zipAll.addEventListener('click', () => void downloadAllZip());
 els.reset.addEventListener('click', reset);
+els.partsOpen.addEventListener('click', openParts);
+els.partsClose.addEventListener('click', closeParts);
+els.partsBackdrop.addEventListener('click', closeParts);
+els.partsZip.addEventListener('click', () => void downloadAllZip());
+els.pagePrev.addEventListener('click', () => goToPage(panelPage - 1, -1));
+els.pageNext.addEventListener('click', () => goToPage(panelPage + 1, 1));
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !els.partsPanel.hidden) closeParts();
+});
+window.addEventListener('resize', () => {
+    if (!els.partsPanel.hidden) {
+        // Keep the first visible part in view while the number of rows changes.
+        const first = panelPage * panelPerPage;
+        sizePanel();
+        panelPage = Math.floor(first / panelPerPage);
+        renderPanelPage();
+    } else if (currentParts.length > 0 && !needsPanel(currentParts.length)) {
+        fitNameCells(els.partsTable);
+    }
+});
 
 function browserName(): string {
     const ua = navigator.userAgent;
