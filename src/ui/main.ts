@@ -30,6 +30,7 @@ import { initJoinGuide } from './joinGuide';
 import { initReportInert } from './reportInert';
 import { initFocusTrap } from './focusTrap';
 import { needsPanel, pageCount, pageRange, clampPage, shortenName, pageItems, fitRows } from './partsPaging';
+import { initJoinReveal } from './joinReveal';
 
 const solvedData = solvedJson as SolvedData;
 
@@ -957,6 +958,7 @@ renderSolved();
 $<HTMLElement>('formatCountValue').textContent = formatCountLabel(supportedExtensions().length);
 initHeadingIcons();
 initJoinGuide();
+initJoinReveal();
 initMotion();
 initTheme();
 initFocusTrap();
