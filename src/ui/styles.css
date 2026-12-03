@@ -3852,3 +3852,58 @@ html.parts-open body {
     transition-delay: 0s;
   }
 }
+
+/* ---------- Join section: each part animates in as you scroll to it ---------- */
+html.jr-ready .jr-target {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out);
+}
+
+html.jr-ready .jr-target.jr-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Inside a Windows / Mac / Linux block: content rises each time it opens */
+@keyframes jr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+#join details[open] .os-body > * {
+  animation: jr-rise 0.5s var(--ease-out) both;
+}
+
+#join details[open] .os-body > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+#join details[open] .os-body > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+#join details[open] .os-body > :nth-child(n + 4) {
+  animation-delay: 0.24s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.jr-ready .jr-target {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+#join,
+#join[data-reveal]:not(.is-visible) {
+  opacity: 1;
+  transform: none;
+}
