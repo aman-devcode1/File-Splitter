@@ -1,7 +1,6 @@
 /** Elements in the Join section that animate in when they scroll into view. */
 const TARGETS = [
   '#join .join-lead',
-  '#join .join-sub',
   '#join .join-sub > h3',
   '#join .join-sub > p',
   '#join .join-sub > details.os-item',
