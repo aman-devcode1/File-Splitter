@@ -3143,6 +3143,11 @@ h4>.sec-icon {
   animation: none;
 }
 
+/* Dark theme: the hero info heading is yellow */
+:root[data-theme="dark"] .box-info strong {
+  color: var(--yellow);
+}
+
 /* Printing always uses white paper and dark text */
 @media print {
   :root[data-theme="dark"] {
