@@ -287,9 +287,12 @@ export function modesFor(detected: DetectedFile): ModeDefinition[] {
   const available = MODES.filter((m) => m.appliesTo(detected.kind) && loaders.has(m.engine));
   const structured = available.filter((m) => m.id !== 'bytes');
 
-  if (structured.length > 0 && BYTE_UNUSABLE_KINDS.includes(detected.kind.id)) return structured;
-  if (structured.length === 0 && !BYTE_ONLY_KINDS.includes(detected.kind.id)) return [];
-  return available;
+  // A format with its own split mode never shows byte split.
+  // Byte split can cut rows, lines, pages or frames and make the first result look wrong.
+  if (structured.length > 0) return structured;
+
+  // Only formats with no own mode fall back to byte split.
+  return BYTE_ONLY_KINDS.includes(detected.kind.id) ? available : [];
 }
 
 /** Validates what the user typed for a mode. Rejects negatives, decimals, and values above the limit. */

@@ -29,8 +29,8 @@ describe('modes per format (regression)', () => {
     expect(await modeIds(f)).toEqual(['docx-paragraphs']);
   });
 
-  it('text offers byte split and line split', async () => {
-    expect(await modeIds(new File(['hello\nworld'], 'a.txt'))).toEqual(['bytes', 'text-lines']);
+    it('text offers line split only', async () => {
+    expect(await modeIds(new File(['hello\nworld'], 'a.txt'))).toEqual(['text-lines']);
   });
 
   it('JSON offers byte split only', async () => {
