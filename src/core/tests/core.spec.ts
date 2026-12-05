@@ -57,9 +57,9 @@ describe('modesFor', () => {
     expect(modesFor(d).map((m) => m.id)).toEqual(['pdf-pages']);
   });
 
-  it('keeps byte split for text, because text parts stay readable', async () => {
+    it('text offers line split only, byte split stays hidden', async () => {
     const d = await detectFile(file('notes.txt', 'hello world'));
-    expect(modesFor(d).map((m) => m.id)).toContain('bytes');
+    expect(modesFor(d).map((m) => m.id)).toEqual(['text-lines']);
   });
 });
 
