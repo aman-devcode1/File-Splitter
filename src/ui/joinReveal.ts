@@ -1,4 +1,4 @@
-/** Elements in the Join section that animate in when they scroll into view. */
+/** Small pieces of the Join section. Each one fades up once, when it enters the screen. */
 const TARGETS = [
   '#join .join-lead',
   '#join .join-sub > h3',
@@ -8,7 +8,6 @@ const TARGETS = [
   '#join .join-sub > ul > li',
 ].join(', ');
 
-/** Each element animates once, the first time it enters the screen. */
 export function initJoinReveal(): void {
   if (!('IntersectionObserver' in window)) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -16,33 +15,29 @@ export function initJoinReveal(): void {
   const targets = Array.from(document.querySelectorAll<HTMLElement>(TARGETS));
   if (targets.length === 0) return;
 
-  // Items inside the same parent appear one after another.
-  const order = new Map<HTMLElement, number>();
-  const seen = new Map<Element, number>();
-  for (const el of targets) {
-    const parent = el.parentElement;
-    const n = parent ? (seen.get(parent) ?? 0) : 0;
-    order.set(el, n);
-    if (parent) seen.set(parent, n + 1);
-  }
-
   const observer = new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
+      // Pieces that enter in the same frame appear one after another, top to bottom.
+      const entering = entries
+        .filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+      entering.forEach((entry, i) => {
         const el = entry.target as HTMLElement;
-        el.style.transitionDelay = `${Math.min(order.get(el) ?? 0, 4) * 0.08}s`;
+        el.style.transitionDelay = `${Math.min(i, 4) * 0.07}s`;
         el.classList.add('jr-in');
-        observer.unobserve(el);
-      }
+        observer.unobserve(el); // once revealed, it stays visible
+      });
     },
-    { threshold: 0.05, rootMargin: '0px 0px -5% 0px' },
+    // Reveal when a piece is about to enter the lower part of the screen.
+    { threshold: 0, rootMargin: '0px 0px -12% 0px' },
   );
 
   for (const el of targets) {
     el.classList.add('jr-target');
     observer.observe(el);
   }
-  // Only now do the hidden styles apply. If the script fails, the content stays visible.
+
+  // Hidden styles apply only now. If the script never runs, all content stays visible.
   document.documentElement.classList.add('jr-ready');
 }
