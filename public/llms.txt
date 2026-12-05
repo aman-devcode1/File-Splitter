@@ -1,0 +1,7 @@
+# File Splitter
+
+> A free, privacy-first file splitter that runs entirely in your browser. Files are never uploaded.
+
+## Main page
+
+- [File Splitter](https://file-splitter-app.pages.dev/): Split files into byte-exact parts or playable pieces, and join them back.
