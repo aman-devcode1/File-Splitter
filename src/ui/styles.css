@@ -25,8 +25,8 @@
   --paper: #fff;
   --ink: var(--spruce);
   --ink-soft: color-mix(in srgb, var(--spruce) 88%, white);
-  --ink-muted: color-mix(in srgb, var(--spruce) 75%, white);
-  --ink-faint: color-mix(in srgb, var(--spruce) 58%, white);
+  --ink-muted: color-mix(in srgb, var(--spruce) 85%, white);
+  --ink-faint: color-mix(in srgb, var(--spruce) 70%, white);
   --line: color-mix(in srgb, var(--spruce) 14%, white);
   --line-strong: color-mix(in srgb, var(--spruce) 28%, white);
   --accent: var(--court-deep);
@@ -465,6 +465,7 @@ main:focus {
   height: 1.25rem;
   position: relative;
   z-index: 2;
+  filter: drop-shadow(0 0 6px rgb(var(--court-rgb) / 0.6));
   /* ✅ CHANGED: Infinite breathing animation */
   animation: bulb-breathe 2s ease-in-out infinite;
 }
@@ -515,7 +516,6 @@ main:focus {
   height: 0.6rem;
   border-radius: 50%;
   background: var(--court);
-  animation: pulse-green 1.5s ease-out infinite;
 }
 
 /* ---------- Features Cards & Animated Icons ---------- */
@@ -533,7 +533,7 @@ main:focus {
   padding: var(--space-lg);
   position: relative;
   overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
   box-shadow: var(--shadow-xs);
 }
 
@@ -648,6 +648,7 @@ main:focus {
 .dropzone {
   border: 1.5px dashed var(--line-strong);
   border-radius: var(--radius);
+  position: relative;
   padding: clamp(1.75rem, 5vw, 3.25rem) 1.25rem;
   text-align: center;
   background: radial-gradient(circle at 50% 0%, rgb(var(--court-rgb) / 0.08), transparent 62%), var(--surface-2);
@@ -663,6 +664,15 @@ main:focus {
   border-color: var(--accent);
   background: var(--accent-soft);
   transform: scale(1.012);
+}
+
+.dropzone.dragging::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0.9rem rgb(var(--court-rgb) / 0.35);
+  pointer-events: none;
   animation: pulse-ring 1.3s ease-out infinite;
 }
 
@@ -1118,7 +1128,7 @@ details[open]>summary::after {
   padding: 1.25rem;
   position: relative;
   overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
   box-shadow: var(--shadow-xs);
 }
 
@@ -1182,7 +1192,7 @@ details[open]>summary::after {
   font-weight: 700;
   font-size: 0.8rem;
   color: var(--ink-soft);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 /* Jab card par hover karein to tags highlight hon */
@@ -1276,19 +1286,8 @@ details[open]>summary::after {
   margin-right: 0.5rem;
   border-radius: 50%;
   background: var(--court);
-  animation: pulse-green 1.5s ease-out infinite;
 }
 
-@keyframes pulse-green {
-  0% {
-    box-shadow: 0 0 0 0 rgb(var(--court-rgb) / 0.7);
-  }
-
-  70%,
-  100% {
-    box-shadow: 0 0 0 8px rgb(var(--court-rgb) / 0);
-  }
-}
 
 .site-footer .riddle {
   position: relative;
@@ -1307,6 +1306,18 @@ details[open]>summary::after {
   font-style: italic;
   line-height: 1.5;
   text-align: left;
+  isolation: isolate;
+}
+
+.site-footer .riddle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 18px 2px rgb(var(--court-rgb) / 0.3);
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
   animation: riddle-glow 3s ease-in-out infinite;
 }
 
@@ -1390,14 +1401,12 @@ details[open]>summary::after {
 }
 
 @keyframes riddle-glow {
-
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(var(--court-rgb) / 0);
+    opacity: 0;
   }
-
   50% {
-    box-shadow: 0 0 18px 2px rgb(var(--court-rgb) / 0.3);
+    opacity: 1;
   }
 }
 
@@ -1422,6 +1431,40 @@ details[open]>summary::after {
   color: var(--yellow);
 }
 
+/* Dot pulse ring: a pseudo-element scales and fades (transform and opacity only).
+   The stacking context on the parent keeps the ring behind the dot. */
+.dot {
+  position: relative;
+}
+
+.badge-highlight,
+.footer-info {
+  isolation: isolate;
+}
+
+.dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(var(--court-rgb));
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  animation: dot-ring 1.5s ease-out infinite;
+}
+
+@keyframes dot-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
 /* ---------- Scroll-driven effects ---------- */
 @supports (animation-timeline: scroll()) {
   body::before {
@@ -1437,10 +1480,25 @@ details[open]>summary::after {
     animation-timeline: scroll(root block);
   }
 
-  .site-header {
-    animation: header-shadow linear both;
+  .site-header::before,
+  .site-header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    animation: header-fade linear both;
     animation-timeline: scroll(root block);
     animation-range: 0 5rem;
+  }
+
+  .site-header::before {
+    background: color-mix(in srgb, var(--canvas) 94%, transparent);
+  }
+
+  .site-header::after {
+    box-shadow: var(--shadow-md);
   }
 }
 
@@ -1489,22 +1547,21 @@ details[open]>summary::after {
 
 @keyframes sweep {
   from {
-    left: -60%;
+    transform: translateX(0) skewX(-20deg);
   }
-
   to {
-    left: 130%;
+    transform: translateX(422%) skewX(-20deg);
   }
 }
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgb(var(--court-rgb) / 0.35);
+    opacity: 1;
+    transform: scale(1);
   }
-
-  70%,
   100% {
-    box-shadow: 0 0 0 0.9rem rgb(var(--court-rgb) / 0);
+    opacity: 0;
+    transform: scale(1.04);
   }
 }
 
@@ -1514,10 +1571,9 @@ details[open]>summary::after {
   }
 }
 
-@keyframes header-shadow {
+@keyframes header-fade {
   to {
-    box-shadow: var(--shadow-md);
-    background: color-mix(in srgb, var(--canvas) 94%, transparent);
+    opacity: 1;
   }
 }
 
@@ -1542,16 +1598,12 @@ details[open]>summary::after {
 
 /* ✅ FIXED: Saaf aur clean pulse animations */
 @keyframes bulb-breathe {
-
   0%,
   100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 0 transparent);
   }
-
   50% {
     transform: scale(1.1);
-    filter: drop-shadow(0 0 6px rgb(var(--court-rgb) / 0.6));
   }
 }
 
@@ -3082,8 +3134,8 @@ h4>.sec-icon {
   --paper: #173220;
   --ink: #e6f4da;
   --ink-soft: #d2e6c4;
-  --ink-muted: #a3c29a;
-  --ink-faint: #7a9a74;
+    --ink-muted: #b9d4b0;
+  --ink-faint: #8fae89;
   --line: #25432b;
   --line-strong: #3a5e40;
   --accent: #5fe08e;
